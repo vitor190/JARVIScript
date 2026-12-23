@@ -17,7 +17,8 @@
     "e2e": "node test/e2e/conversa.e2e.ts",
     "tipos": "tsc -p backend --noEmit && tsc -p electron --noEmit && tsc -p frontend --noEmit",
     "construir": "node scripts/limpar.mjs dist && vite build && tsc -p backend && tsc -p electron",
-    "exe": "npm run construir && electron-builder --win nsis"
+    "exe": "npm run modelos && npm run construir && node scripts/limpar.mjs executavel && electron-builder --win nsis portable",
+    "icones": "node scripts/gerar-icones.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.6",
@@ -39,7 +40,7 @@
       "dist/shared/**",
       "dist/electron/**",
       "dist/frontend/**",
-      "icones/**",
+      "icones/*.{png,ico}",
       "package.json"
     ],
     "asarUnpack": [
@@ -47,7 +48,11 @@
     ],
     "npmRebuild": false,
     "win": {
-      "target": "nsis"
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "icones/icone.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -58,10 +63,27 @@
         "pt_BR"
       ],
       "language": "1046",
-      "multiLanguageInstaller": false,
+      "multiLanguageInstaller": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Jarvis Script"
-    }
+      "shortcutName": "Jarvis Script",
+      "artifactName": "${productName} ${version} instalador.${ext}",
+      "include": "build/instalador.nsh",
+      "deleteAppDataOnUninstall": false,
+      "uninstallDisplayName": "Jarvis Script"
+    },
+    "extraResources": [
+      {
+        "from": "modelos",
+        "to": "modelos",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "portable": {
+      "artifactName": "${productName} ${version} portatil.${ext}"
+    },
+    "publish": null
   },
   "devDependencies": {
     "@fontsource-variable/instrument-sans": "^5.3.1",

@@ -28,8 +28,11 @@ const ESQUEMA = 'app';
 const ORIGEM_APP = `${ESQUEMA}://jarvis`;
 const URL_DEV = process.env.VITE_DEV_SERVER_URL;
 const TEMPO_MAXIMO_BACKEND_MS = 20_000;
-/** O mesmo `appId` do instalador: o Windows mostra o nome do app na notificação. */
-const ID_APP = 'br.vitor.jarvisscript';
+/**
+ * O mesmo `appId` do instalador: o Windows mostra o nome do app na notificação. No desenvolvimento, um id à parte:
+ * senão o Windows guarda o ícone do electron.exe para esse id e o mostra na barra de tarefas do app instalado.
+ */
+const ID_APP = app.isPackaged ? 'br.vitor.jarvisscript' : 'br.vitor.jarvisscript.dev';
 
 /** Arquivo com a chave da OpenRouter cifrada (DPAPI do Windows, via safeStorage). */
 const ARQUIVO_CHAVE = 'chave-openrouter.bin';
@@ -293,7 +296,7 @@ function iniciarBackend(token: string, origemTela: string): Promise<number> {
   });
 }
 
-/** Modelos de voz: no dev, modelos/ do projeto; instalado, junto dos recursos do app (Tarefa 12). */
+/** Modelos de voz: no dev, modelos/ do projeto; instalado, em resources/modelos (extraResources do pacote). */
 function pastaModelos(): string {
   return app.isPackaged ? path.join(process.resourcesPath, 'modelos') : path.join(app.getAppPath(), 'modelos');
 }
@@ -331,6 +334,7 @@ function abrirPainel(): void {
     minWidth: 720,
     minHeight: 480,
     title: 'Jarvis Script',
+    icon: path.join(app.getAppPath(), 'icones', 'icone.ico'),
     backgroundColor: '#14201F',
     show: false,
     autoHideMenuBar: true,

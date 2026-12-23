@@ -27,7 +27,7 @@ export class VozController {
     if (this.tts.vozPropria === false) {
       return {
         ok: true,
-        mensagem: 'Falando com a voz do Windows: a voz própria do Jarvis não está instalada (no desenvolvimento, rode "npm run modelos").',
+        mensagem: 'Falando com a voz do Windows: a voz própria do Jarvis não carregou. Reinstale o Jarvis (no desenvolvimento, rode "npm run modelos").',
       };
     }
     return { ok: true, mensagem: this.tts.vozPropria === null ? 'A voz ainda está carregando: ela fala em seguida.' : 'Falando agora. Não ouviu? Confira o volume e a saída de som do Windows.' };

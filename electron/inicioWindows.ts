@@ -16,12 +16,20 @@ export function aplicarInicioComWindows(ligar: boolean): boolean {
   if (!app.isPackaged && process.env.JARVIS_INICIO_WINDOWS !== '1') return false;
   const args = app.isPackaged ? [ARG_OCULTO] : [app.getAppPath(), ARG_OCULTO];
   try {
-    app.setLoginItemSettings({ openAtLogin: ligar, path: process.execPath, args, name: NOME });
+    app.setLoginItemSettings({ openAtLogin: ligar, path: executavel(), args, name: NOME });
     return true;
   } catch (erro) {
     console.error('[jarvis] Não consegui mudar o "iniciar com o Windows":', erro);
     return false;
   }
+}
+
+/**
+ * O .exe que o Windows deve abrir. Na versão portátil, `process.execPath` é uma cópia descompactada numa
+ * pasta temporária; o arquivo de verdade vem em PORTABLE_EXECUTABLE_FILE (posto pelo electron-builder).
+ */
+function executavel(): string {
+  return process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
 }
 
 /** O app foi aberto pela inicialização do Windows. */

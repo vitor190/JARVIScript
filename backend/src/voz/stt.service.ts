@@ -5,10 +5,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { OnApplicationBootstrap } from '@nestjs/common';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import os from 'node:os';
 import path from 'node:path';
 import { gerarBpeVocab, HOTWORDS } from './bpeVocab.js';
 import { caminhosModelos, faltando, PASTA_MODELOS } from './caminhosModelos.js';
+import { baseTemporaria } from './pastaSegura.js';
 import { TAXA_OUVIR } from './vad.service.js';
 
 /** Silêncio acrescentado antes e depois do trecho: melhora muito o acerto de falas curtas. */
@@ -57,13 +57,13 @@ class TranscritorSherpa implements Transcritor {
 
 /**
  * Carrega o reconhecedor com a configuração [testado] da seção 5.4. Gera o bpeVocab e o hotwordsFile numa
- * pasta temporária, que é apagada assim que o reconhecedor os lê.
+ * pasta temporária sem acento (ver pastaSegura.ts), que é apagada assim que o reconhecedor os lê.
  */
 export async function carregarTranscritor(pastaModelos: string): Promise<Transcritor> {
   const arquivos = caminhosModelos(pastaModelos).ouvir;
   const ausentes = faltando(arquivos);
   if (ausentes.length > 0) throw new Error(`faltam arquivos do reconhecimento (rode "npm run modelos"): ${ausentes.join(', ')}`);
-  const temporaria = await mkdtemp(path.join(os.tmpdir(), 'jarvis-ouvir-'));
+  const temporaria = await mkdtemp(path.join(await baseTemporaria(), 'jarvis-ouvir-'));
   try {
     const bpeVocab = path.join(temporaria, 'bpe.vocab');
     const hotwordsFile = path.join(temporaria, 'hotwords.txt');

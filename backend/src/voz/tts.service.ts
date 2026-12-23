@@ -14,6 +14,7 @@ import { RELOGIO } from '../relogio.js';
 import type { Relogio } from '../relogio.js';
 import { caminhosModelos, faltando, PASTA_MODELOS } from './caminhosModelos.js';
 import { FilaFalas } from './filaFalas.js';
+import { dadosEspeakSeguros } from './pastaSegura.js';
 import type { AudioGerado, Sintetizador } from './filaFalas.js';
 
 /** O pedaço do `sherpa-onnx-node` 1.13.8 usado aqui (o pacote é CommonJS e sem tipos). */
@@ -195,7 +196,7 @@ export class TtsService implements OnApplicationBootstrap, OnModuleDestroy {
       const sherpa = require('sherpa-onnx-node') as SherpaOnnx;
       const tts = await sherpa.OfflineTts.createAsync({
         model: {
-          vits: { model: arquivos.modelo, tokens: arquivos.tokens, dataDir: arquivos.dadosEspeak },
+          vits: { model: arquivos.modelo, tokens: arquivos.tokens, dataDir: await dadosEspeakSeguros(arquivos.dadosEspeak) },
           numThreads: 2,
           provider: 'cpu',
           debug: false,
