@@ -14,6 +14,7 @@ interface VadNativo {
   front(enableExternalBuffer?: boolean): { start: number; samples: Float32Array };
   pop(): void;
   reset(): void;
+  isDetected(): boolean;
 }
 interface SherpaVad {
   Vad: new (config: unknown, segundosBuffer: number) => VadNativo;
@@ -60,6 +61,11 @@ export class DetectorFala {
       this.vad.pop();
     }
     return trechos;
+  }
+
+  /** true enquanto o detector acha que alguém está falando agora. */
+  ouvindoVoz(): boolean {
+    return this.vad.isDetected();
   }
 
   /** Esquece o que estava ouvindo (ex.: enquanto o Jarvis fala). */

@@ -1,11 +1,12 @@
 // Voz do Jarvis (seção 5.4): carrega a voz Piper (sherpa-onnx-node, offline) sem travar a abertura,
-// fala as respostas do assistente e os lembretes, e a saudação ao abrir. A síntese roda aqui no backend,
+// fala as respostas do assistente e a saudação ao abrir (os lembretes passam pela conversa, que os segura
+// até ela terminar). A síntese roda aqui no backend,
 // com as APIs assíncronas: a tela nunca congela. Sem a voz própria, a janela fala com `speechSynthesis`.
 // O evento `aviso` (ex.: "Respondi sem IA") nunca é falado.
 import { Inject, Injectable } from '@nestjs/common';
 import type { OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { createRequire } from 'node:module';
-import type { EstadoJarvis, FonteResposta, MensagemJanela } from '../../../shared/tipos.js';
+import type { FonteResposta, MensagemJanela } from '../../../shared/tipos.js';
 import { ConfigService } from '../config/config.service.js';
 import { EventosJarvis } from '../eventos.js';
 import type { AvisoLembrete } from '../eventos.js';
@@ -94,8 +95,6 @@ export function falaDoLembrete(aviso: AvisoLembrete, tratamento: string): string
 
 @Injectable()
 export class TtsService implements OnApplicationBootstrap, OnModuleDestroy {
-  private estado: EstadoJarvis = 'carregando';
-  private detalhe = 'carregando a voz…';
   /** Resolve com o motor pronto, ou null se a voz própria não carregou. */
   private carregamento: Promise<Sintetizador | null> | null = null;
   private saudou = false;
@@ -106,14 +105,12 @@ export class TtsService implements OnApplicationBootstrap, OnModuleDestroy {
   readonly fila: FilaFalas;
 
   private readonly aoResponder = ({ texto }: { texto: string; fonte: FonteResposta }) => this.falar(texto);
-  private readonly aoLembrar = (aviso: AvisoLembrete) => this.falar(falaDoLembrete(aviso, this.config.ajustes().tratamento));
   private readonly aoReceber = (mensagem: MensagemJanela) => {
     if (mensagem.tipo === 'parar') this.fila.parar();
     else if (mensagem.tipo === 'fimFala') this.fila.fimFala(mensagem.fala);
   };
   private readonly aoConectar = () => {
     this.liberarJanela();
-    this.anunciarEstado();
     this.saudar();
   };
   /** Desligar a voz nos ajustes cala o que estiver tocando. */
@@ -132,11 +129,12 @@ export class TtsService implements OnApplicationBootstrap, OnModuleDestroy {
       motor: () => this.motor(),
       enviar: (evento) => this.eventos.emit('janelas', evento),
       velocidade: () => this.config.ajustes().velocidade,
-      aoMudar: (falando) => this.mudarEstado(falando ? 'falando' : 'dormindo', falando ? 'falando' : this.detalheParado()),
+      aoMudar: (falando) => {
+        if (!this.encerrado) this.eventos.emit('falaFila', falando);
+      },
     });
     // Assinados já aqui: os lembretes perdidos são avisados durante a abertura, antes dos outros ganchos.
     this.eventos.on('resposta', this.aoResponder);
-    this.eventos.on('lembrete', this.aoLembrar);
     this.eventos.on('daJanela', this.aoReceber);
     this.eventos.on('janelaConectou', this.aoConectar);
     this.eventos.on('config', this.aoMudarConfig);
@@ -151,7 +149,6 @@ export class TtsService implements OnApplicationBootstrap, OnModuleDestroy {
     this.fila.parar();
     this.encerrado = true;
     this.eventos.off('resposta', this.aoResponder);
-    this.eventos.off('lembrete', this.aoLembrar);
     this.eventos.off('daJanela', this.aoReceber);
     this.eventos.off('janelaConectou', this.aoConectar);
     this.eventos.off('config', this.aoMudarConfig);
@@ -181,12 +178,11 @@ export class TtsService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private async carregar(): Promise<Sintetizador | null> {
-    this.mudarEstado('carregando', 'carregando a voz…');
     let motor: Sintetizador | null = null;
     // Sem pasta (testes): direto para a voz do Windows, sem aviso no log.
     if (this.pastaModelos) motor = await this.carregarPiper(this.pastaModelos);
     this.vozPropria = motor !== null;
-    if (!this.fila.falando) this.mudarEstado('dormindo', this.detalheParado());
+    if (!this.encerrado) this.eventos.emit('vozCarregada', this.vozPropria);
     return motor;
   }
 
@@ -211,20 +207,5 @@ export class TtsService implements OnApplicationBootstrap, OnModuleDestroy {
       console.warn(`[voz] Sem a voz própria, a janela vai falar com a voz do Windows: ${erro instanceof Error ? erro.message : erro}`);
       return null;
     }
-  }
-
-  private detalheParado(): string {
-    return this.vozPropria === false ? 'pronto, com a voz do Windows' : 'pronto';
-  }
-
-  private mudarEstado(estado: EstadoJarvis, detalhe: string): void {
-    this.estado = estado;
-    this.detalhe = detalhe;
-    this.anunciarEstado();
-  }
-
-  private anunciarEstado(): void {
-    if (this.encerrado) return;
-    this.eventos.emit('janelas', { tipo: 'estado', estado: this.estado, detalhe: this.detalhe });
   }
 }

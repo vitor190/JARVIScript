@@ -1,12 +1,15 @@
 // Jarvis ouve (seção 5.4): o áudio do microfone chega da janela pelo /ws (PCM 16 bits, mono, 16 kHz),
 // passa pelo detector de fala, cada trecho é transcrito e só segue se tiver o nome "Jarvis".
-// O que foi ouvido sem o nome é descartado na hora: não é gravado, não vai para log nem para a tela.
-// Enquanto o Jarvis fala, o microfone é ignorado (para ele não ouvir a si mesmo).
+// Quem decide o que fazer com o que foi ouvido é a conversa (Tarefa 09), pelo `ouvinte`: em *ouvindo* vale
+// sem o nome; em *dormindo*, o que veio sem o nome é descartado na hora (não é gravado, não vai para log
+// nem para a tela). Com o microfone fechado (falando, pensando, mudo e 250 ms depois da fala), os quadros
+// são ignorados e o detector esquece o que estava ouvindo (para ele não ouvir a si mesmo).
 import { Inject, Injectable } from '@nestjs/common';
 import type { OnModuleDestroy } from '@nestjs/common';
 import type { MensagemJanela } from '../../../shared/tipos.js';
 import { EventosJarvis } from '../eventos.js';
 import { acharAtivacao } from './ativacao.js';
+import type { Ativacao } from './ativacao.js';
 import { SttService } from './stt.service.js';
 import { TtsService } from './tts.service.js';
 import { VadService } from './vad.service.js';
@@ -14,6 +17,16 @@ import type { DetectorFala } from './vad.service.js';
 
 /** Trechos esperando transcrição além disso são descartados (o reconhecedor ficou para trás). */
 const MAXIMO_NA_FILA = 3;
+
+/** Quem recebe o que o microfone ouviu (o orquestrador da conversa). */
+export interface OuvinteMicrofone {
+  /** O microfone vale agora? Fechado, os quadros são descartados. */
+  aberto(): boolean;
+  /** Um trecho transcrito, com o resultado da palavra de ativação (null = sem o nome). */
+  ouviu(texto: string, ativacao: Ativacao | null): void;
+  /** O detector está ouvindo alguém falar neste quadro. */
+  vozAgora(): void;
+}
 
 /** PCM 16 bits little-endian → float de -1 a 1. */
 export function pcm16ParaFloat(dados: Buffer): Float32Array {
@@ -31,6 +44,8 @@ export class OuvirService implements OnModuleDestroy {
   private encerrado = false;
   /** Último problema de microfone avisado pela janela (null = funcionando). */
   erroMic: string | null = null;
+  /** Sem ouvinte, o microfone só fica fechado enquanto ele fala, e nada do que é ouvido sai daqui. */
+  ouvinte: OuvinteMicrofone | null = null;
 
   private readonly aoReceberAudio = (dados: Buffer) => this.receber(dados);
   private readonly aoReceberMensagem = (mensagem: MensagemJanela) => {
@@ -62,9 +77,15 @@ export class OuvirService implements OnModuleDestroy {
     if (this.detector === undefined) this.detector = this.vad.criarDetector();
     const detector = this.detector;
     if (!detector) return;
-    // Falando: o microfone é ignorado e o que estava a meio caminho é esquecido.
-    if (this.tts.fila.falando) return detector.limpar();
+    // Fechado (falando, pensando, mudo…): o microfone é ignorado e o que estava a meio caminho é esquecido.
+    if (!this.aberto()) return detector.limpar();
     for (const trecho of detector.aceitar(pcm16ParaFloat(dados))) void this.transcrever(trecho);
+    if (detector.ouvindoVoz()) this.ouvinte?.vozAgora();
+  }
+
+  private aberto(): boolean {
+    if (this.tts.fila.falando) return false;
+    return this.ouvinte ? this.ouvinte.aberto() : true;
   }
 
   private async transcrever(trecho: Float32Array): Promise<void> {
@@ -74,12 +95,9 @@ export class OuvirService implements OnModuleDestroy {
       const transcritor = await this.stt.transcritor();
       if (!transcritor || this.encerrado) return;
       const texto = await transcritor.transcrever(trecho);
-      // Se ele começou a falar enquanto transcrevia, o trecho pode ser a própria voz: descarta.
-      if (this.encerrado || this.tts.fila.falando) return;
-      const ativacao = acharAtivacao(texto);
-      // Sem o nome: descartado sem gravar nem registrar em log.
-      if (!ativacao) return;
-      this.eventos.emit('janelas', { tipo: 'transcricao', texto, pedido: ativacao.pedido });
+      // Se o microfone fechou enquanto transcrevia (ele começou a falar…), o trecho pode ser a própria voz: descarta.
+      if (this.encerrado || !this.aberto()) return;
+      this.ouvinte?.ouviu(texto, acharAtivacao(texto));
     } catch {
       // Sem o texto no log: pode ser fala sem o nome.
       console.warn('[voz] O reconhecimento falhou num trecho de fala.');

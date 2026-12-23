@@ -130,6 +130,8 @@ describe('voz: microfone pelo /ws', { skip: pular }, () => {
     ws = new WebSocket(`ws://127.0.0.1:${porta}/ws?token=${TOKEN}`);
     ws.on('message', (dados) => recebidos.push(JSON.parse(String(dados)) as EventoServidor));
     await new Promise((r2) => ws.once('open', r2));
+    // Carregando a voz, o microfone ainda não vale (Tarefa 09).
+    assert.ok(await ate(() => recebidos.some((e) => e.tipo === 'estado' && e.estado === 'dormindo'), 30_000), 'não chegou a dormindo');
   });
 
   after(async () => {

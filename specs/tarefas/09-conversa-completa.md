@@ -45,14 +45,31 @@ Evento `estado`: `carregando`, `dormindo`, `ouvindo`, `pensando`, `falando` ou `
 6. Teste de ponta a ponta: gerar WAV "Jarvis, me lembra de ligar pro dentista amanhã às três da tarde" com a voz do Jarvis, abrir o Electron com `--use-fake-device-for-media-stream --use-file-for-fake-audio-capture=<wav>` e conferir que a tarefa foi criada.
 
 ## Pronto quando
-- [ ] testes cobrem todas as transições do diagrama
-- [ ] "Jarvis, pedido" numa frase vai direto a *pensando*; só "Jarvis" → "Sim, senhor?" e *ouvindo*
-- [ ] resposta terminada em `?` volta a *ouvindo* sem exigir o nome
-- [ ] 8 s em silêncio em *ouvindo* volta a *dormindo*
-- [ ] microfone ignorado em *pensando*/*falando* e por 250 ms depois; ele não responde à própria voz
-- [ ] clique/atalho durante a fala interrompe e passa a *ouvindo*
-- [ ] "deixa pra lá", "esquece", "cancela" encerram sem chamar a IA
-- [ ] sem `fimFala`, segue após duração + 2,5 s
-- [ ] lembretes esperam a conversa terminar
-- [ ] teste de ponta a ponta com áudio simulado cria uma tarefa
-- [ ] `npm run tipos` e `npm run teste` passam
+- [x] testes cobrem todas as transições do diagrama
+- [x] "Jarvis, pedido" numa frase vai direto a *pensando*; só "Jarvis" → "Sim, senhor?" e *ouvindo*
+- [x] resposta terminada em `?` volta a *ouvindo* sem exigir o nome
+- [x] 8 s em silêncio em *ouvindo* volta a *dormindo*
+- [x] microfone ignorado em *pensando*/*falando* e por 250 ms depois; ele não responde à própria voz
+- [x] clique/atalho durante a fala interrompe e passa a *ouvindo*
+- [x] "deixa pra lá", "esquece", "cancela" encerram sem chamar a IA
+- [x] sem `fimFala`, segue após duração + 2,5 s
+- [x] lembretes esperam a conversa terminar
+- [x] teste de ponta a ponta com áudio simulado cria uma tarefa
+- [x] `npm run tipos` e `npm run teste` passam
+
+## Verificação (2026-12-23)
+- `npm run teste`: `backend/test/maquina.test.ts` (cada transição do diagrama e cada regra, relógio falso; a espera de duração + 2,5 s com a `FilaFalas` e temporizadores simulados) e `backend/test/orquestrador.test.ts` (o app inteiro: pedido falado cria tarefa e responde, "Sim, senhor?", sem o nome não vira nada, `ativar`, `mudo`, "cancela", lembrete esperando).
+- `npm run e2e`: WAV "Járvis, me lembra de ligar pro dentista amanhã às três da tarde." como microfone falso → tarefa "Ligar por dentista" amanhã às 15:00, uma só, com uma resposta ("Anotado, senhor: …").
+- No app (áudio falso "Járvis." e CDP): "Ouvi Jarvis" → fala "Sim, senhor?" → *ouvindo…* → 8 s depois *pronto*. Botão "falar" → *ouvindo…* → 8 s depois *pronto*. Clique em "falar" no meio da fala: o som corta e passa a *ouvindo…*.
+- Não deu para verificar aqui (sem microfone nem caixa de som): a conversa real em voz alta, e o eco da caixa de som no microfone. O microfone fica fechado enquanto ele fala e 250 ms depois (testado), e a captura usa cancelamento de eco.
+
+## Roteiro para o Vitor (com microfone e som)
+1. `npm run dev`. Espere a saudação terminar; o topo mostra *pronto · diga "Jarvis"*.
+2. Diga: **"Jarvis, me lembra de ligar pro dentista amanhã às três da tarde."** O topo passa a *pensando…* e *falando…*; ele responde "Anotado, senhor: …, amanhã às 15 horas" e a tarefa aparece no calendário, no dia de amanhã.
+3. Diga: **"Jarvis, o que eu tenho amanhã?"** Ele lê a tarefa do dentista.
+4. Diga só **"Jarvis"**. Ele responde "Sim, senhor?" e o topo mostra *ouvindo…*. Diga **"o que eu tenho hoje?"** sem o nome: ele responde.
+5. Diga **"Jarvis"**, espere o "Sim, senhor?" e fique calado: em ~8 s o topo volta a "pronto".
+6. Diga **"Jarvis"** e depois **"deixa pra lá"**: volta a "pronto" sem responder nada.
+7. Peça algo de resposta longa ("Jarvis, o que eu tenho para a semana?") e, enquanto ele fala, clique em **falar**: a fala corta e o topo mostra *ouvindo…*.
+8. Com a caixa de som alta (sem fone), confira que ele não responde à própria fala.
+9. Crie uma tarefa para daqui a 2 minutos com lembrete na hora. Quando faltar pouco, diga "Jarvis" e fique conversando: o lembrete só é falado quando a conversa termina (a notificação aparece na hora).

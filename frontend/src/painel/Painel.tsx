@@ -6,7 +6,7 @@ import { ouvirMic, tentarDeNovo } from '../audio/captura';
 import type { SituacaoMic } from '../audio/captura';
 import { ouvirTocando, pararFala } from '../audio/tocador';
 import { chamarApi, textoDoErro } from '../api';
-import { ouvirConexao, ouvirEvento } from '../ws';
+import { enviarMensagem, ouvirConexao, ouvirEvento } from '../ws';
 import { Agenda, ehAvisoSemIa } from './Agenda/Agenda';
 import { Ajustes } from './Ajustes';
 import { Conversa } from './Conversa';
@@ -72,6 +72,8 @@ export function Painel() {
   useEffect(() => ouvirTocando(setTocando), []);
   useEffect(() => ouvirMic(setMic), []);
   useEffect(() => ouvirEvento('transcricao', (e) => setOuvido(e.texto)), []);
+  // Respostas a pedidos falados também aparecem sob o topo (as escritas já chegam pelo POST).
+  useEffect(() => ouvirEvento('resposta', (e) => setResposta({ texto: e.texto, erro: false })), []);
   const falando = tocando || estado?.estado === 'falando';
   useEffect(
     () =>
@@ -119,15 +121,24 @@ export function Painel() {
             aria-busy={enviando}
           />
         </form>
-        {falando ? (
+        {falando && (
           <button type="button" className="botao" title="Para a fala do Jarvis na hora." onClick={pararFala}>
             parar
           </button>
-        ) : (
-          <button type="button" className="botao" disabled title='Por enquanto, diga "Jarvis" ao microfone. O botão passa a funcionar na próxima versão.'>
-            falar
-          </button>
         )}
+        <button
+          type="button"
+          className="botao"
+          disabled={!conectado}
+          aria-pressed={estado?.estado === 'ouvindo'}
+          title='Faz o Jarvis ouvir agora, sem precisar dizer "Jarvis". Durante a fala, interrompe e passa a ouvir.'
+          onClick={() => {
+            if (falando) pararFala();
+            enviarMensagem({ tipo: 'ativar' });
+          }}
+        >
+          falar
+        </button>
         <button
           type="button"
           className="botao"

@@ -31,6 +31,10 @@ export interface MapaEventos {
   audioJanela: [Buffer];
   /** Uma janela abriu o /ws (para mandar o estado atual e a saudação ao abrir). */
   janelaConectou: [];
+  /** A voz terminou de carregar: true = voz própria (Piper); false = a janela fala com a voz do Windows. */
+  vozCarregada: [boolean];
+  /** A fila de falas começou (true) ou terminou (false) de falar. */
+  falaFila: [boolean];
 }
 
 export class EventosJarvis extends EventEmitter<MapaEventos> {}

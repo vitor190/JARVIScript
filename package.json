@@ -14,6 +14,7 @@
     "dev": "node scripts/dev.mjs",
     "modelos": "node scripts/baixar-modelos.mjs",
     "teste": "node scripts/limpar.mjs dist/backend dist/shared && tsc -p backend && node --test \"dist/backend/test/**/*.test.js\"",
+    "e2e": "node test/e2e/conversa.e2e.ts",
     "tipos": "tsc -p backend --noEmit && tsc -p electron --noEmit && tsc -p frontend --noEmit",
     "construir": "node scripts/limpar.mjs dist && vite build && tsc -p backend && tsc -p electron",
     "exe": "npm run construir && electron-builder --win nsis"
