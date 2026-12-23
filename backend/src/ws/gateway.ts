@@ -1,0 +1,79 @@
+// WebSocket /ws: avisa as janelas quando os dados mudam (seção 5.3).
+// Usa o pacote `ws` direto sobre o servidor HTTP do Nest, sem @nestjs/websockets.
+import { Inject, Injectable } from '@nestjs/common';
+import type { OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { HttpAdapterHost } from '@nestjs/core';
+import type { IncomingMessage, Server } from 'node:http';
+import type { Duplex } from 'node:stream';
+import { WebSocketServer } from 'ws';
+import type { WebSocket } from 'ws';
+import type { EventoServidor } from '../../../shared/tipos.js';
+import { EventosJarvis } from '../eventos.js';
+import { TOKEN_JARVIS, tokenConfere } from '../seguranca/token.js';
+
+/** Chave de injeção das origens da tela autorizadas (as mesmas do CORS). */
+export const ORIGENS_JARVIS = Symbol('ORIGENS_JARVIS');
+
+export const CAMINHO_WS = '/ws';
+
+@Injectable()
+export class GatewayWs implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly wss = new WebSocketServer({ noServer: true });
+  private servidor: Server | null = null;
+  private readonly avisarTarefas = () => this.enviar({ tipo: 'tarefas' });
+  private readonly avisarConfig = () => this.enviar({ tipo: 'config' });
+  private readonly aoPedirUpgrade = (pedido: IncomingMessage, socket: Duplex, cabeca: Buffer) =>
+    this.upgrade(pedido, socket, cabeca);
+
+  constructor(
+    @Inject(HttpAdapterHost) private readonly adaptador: HttpAdapterHost,
+    @Inject(TOKEN_JARVIS) private readonly token: string,
+    @Inject(ORIGENS_JARVIS) private readonly origens: string[],
+    @Inject(EventosJarvis) private readonly eventos: EventosJarvis,
+  ) {}
+
+  onApplicationBootstrap(): void {
+    this.servidor = this.adaptador.httpAdapter.getHttpServer() as Server;
+    this.servidor.on('upgrade', this.aoPedirUpgrade);
+    this.eventos.on('tarefas', this.avisarTarefas);
+    this.eventos.on('config', this.avisarConfig);
+  }
+
+  onModuleDestroy(): void {
+    this.servidor?.off('upgrade', this.aoPedirUpgrade);
+    this.eventos.off('tarefas', this.avisarTarefas);
+    this.eventos.off('config', this.avisarConfig);
+    for (const cliente of this.wss.clients) cliente.terminate();
+    this.wss.close();
+  }
+
+  /** Quantas janelas estão conectadas (usado nos testes). */
+  get conectados(): number {
+    return this.wss.clients.size;
+  }
+
+  /** Manda um evento para todas as janelas conectadas. */
+  enviar(evento: EventoServidor): void {
+    const texto = JSON.stringify(evento);
+    for (const cliente of this.wss.clients) {
+      if (cliente.readyState === cliente.OPEN) cliente.send(texto);
+    }
+  }
+
+  private upgrade(pedido: IncomingMessage, socket: Duplex, cabeca: Buffer): void {
+    const url = new URL(pedido.url ?? '/', 'http://127.0.0.1');
+    if (url.pathname !== CAMINHO_WS) return recusar(socket, 404, 'Not Found');
+    if (!tokenConfere(url.searchParams.get('token'), this.token)) return recusar(socket, 401, 'Unauthorized');
+    // Navegadores sempre mandam Origin: só a tela do próprio app pode abrir o /ws.
+    const origem = pedido.headers.origin;
+    if (origem !== undefined && !this.origens.includes(origem)) return recusar(socket, 403, 'Forbidden');
+    this.wss.handleUpgrade(pedido, socket, cabeca, (cliente: WebSocket) => {
+      cliente.on('error', () => cliente.terminate());
+      // Mensagens da janela (áudio, ativar etc.) chegam nas tarefas de voz; por ora são ignoradas.
+    });
+  }
+}
+
+function recusar(socket: Duplex, status: number, texto: string): void {
+  socket.end(`HTTP/1.1 ${status} ${texto}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+}

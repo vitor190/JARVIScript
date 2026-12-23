@@ -64,3 +64,6 @@ export interface RespostaConfig extends Ajustes {
   temChave: boolean;
   usoIa: { hoje: number; limite: number };
 }
+
+/** Eventos que o backend manda pelo WebSocket /ws (seção 5.3). Nesta fase: recarregar dados. */
+export type EventoServidor = { tipo: 'tarefas' } | { tipo: 'config' };

@@ -11,7 +11,7 @@ import { CABECALHO_TOKEN } from './seguranca/token.js';
 export interface OpcoesApp {
   /** Token aleatório gerado pelo Electron a cada abertura. */
   token: string;
-  /** Origens da tela autorizadas a chamar a API (CORS). */
+  /** Origens da tela autorizadas a chamar a API (CORS) e a abrir o /ws. */
   origens: string[];
   /** Caminho do arquivo SQLite (ou ':memory:'). */
   arquivoBanco: string;
@@ -32,7 +32,7 @@ export async function criarApp({
   const banco = new Banco(arquivoBanco);
   let app: INestApplication;
   try {
-    app = await NestFactory.create(AppModule.com({ token, banco, relogio, eventos }), {
+    app = await NestFactory.create(AppModule.com({ token, origens, banco, relogio, eventos }), {
       logger: ['error', 'warn'],
     });
   } catch (erro) {

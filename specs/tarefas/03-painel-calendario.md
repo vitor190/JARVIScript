@@ -48,11 +48,27 @@
 9. Capturas de tela em 1080×720 e 800×600 com um mês carregado de tarefas e títulos longos.
 
 ## Pronto quando
-- [ ] criar, editar, concluir, reabrir e excluir com Desfazer funcionam
-- [ ] mudança feita por outra via (ex.: chamada HTTP) aparece sozinha pelo evento `tarefas`
-- [ ] tudo funciona só pelo teclado, com foco visível
-- [ ] mês com muitas tarefas e títulos longos não quebra o layout
-- [ ] capturas conferidas em 1080×720 e 800×600
-- [ ] telas vazias orientam o que fazer
-- [ ] atrasadas em coral; sem maiúsculas, gradiente nem animação de entrada
-- [ ] `npm run tipos` e `npm run teste` passam
+- [x] criar, editar, concluir, reabrir e excluir com Desfazer funcionam
+- [x] mudança feita por outra via (ex.: chamada HTTP) aparece sozinha pelo evento `tarefas`
+- [x] tudo funciona só pelo teclado, com foco visível
+- [x] mês com muitas tarefas e títulos longos não quebra o layout
+- [x] capturas conferidas em 1080×720 e 800×600
+- [x] telas vazias orientam o que fazer
+- [x] atrasadas em coral; sem maiúsculas, gradiente nem animação de entrada
+- [x] `npm run tipos` e `npm run teste` passam
+
+## Como foi verificado (2026-12-23)
+- App construído (`npm run construir`) e aberto com dados separados (`--user-data-dir` na pasta de rascunho), controlado pelo protocolo DevTools: 59 tarefas em dezembro (dia 15 com 9, títulos longos, concluídas, repetição, prioridade alta), capturas em 1080×720 e 800×600.
+- Só teclado: Tab chega às abas, ‹ hoje ›, ao dia selecionado e às tarefas; setas, Page Up/Down, Home/End no calendário; Enter abre o dia e edita; Esc fecha o formulário; Espaço conclui e reabre; Delete exclui e o foco vai para "Desfazer"; Ctrl+Z também desfaz.
+- `fetch` cru para `POST /api/tarefas` (fora das funções da tela) fez a tarefa aparecer sozinha pelo evento `tarefas`.
+- Erros da API aparecem no formulário (título vazio, título com 201 caracteres, data inexistente).
+- `npm run dev` abriu o painel com o banco real (vazio) e o WebSocket conectado.
+
+## Roteiro para o Vitor
+1. `npm run dev`. O painel abre na aba Agenda, no mês atual, com "conectado, sem voz por enquanto" no topo.
+2. Clique em um dia e em "+ Nova tarefa". Cadastre a sua semana de verdade: título, dia, hora, repetição, lembrete. Dia em branco manda a tarefa para "Sem data".
+3. Clique no título de uma tarefa para editar. Clique em ○ para concluir (vira ●) e de novo para reabrir.
+4. Clique em × (ou Delete no título) para excluir e depois em "Desfazer" no aviso de baixo (ou Ctrl+Z).
+5. Sem mouse: Tab até o calendário, setas mudam o dia, Page Up/Down mudam o mês, Enter abre o dia, Esc fecha o formulário.
+6. Diminua a janela até o mínimo: nada deve se sobrepor; títulos longos terminam em "…" e o "+N" mostra quantas não couberam.
+7. Tarefas com hora já passada (ou dia passado, sem hora) ficam em coral e aparecem em "Atrasadas".

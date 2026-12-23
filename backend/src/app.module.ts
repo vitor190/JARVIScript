@@ -11,9 +11,11 @@ import { SaudeModule } from './saude/saude.module.js';
 import { GuardaToken } from './seguranca/guarda-token.js';
 import { TOKEN_JARVIS } from './seguranca/token.js';
 import { TarefasModule } from './tarefas/tarefas.module.js';
+import { GatewayWs, ORIGENS_JARVIS } from './ws/gateway.js';
 
 export interface DependenciasApp {
   token: string;
+  origens: string[];
   banco: Banco;
   relogio: Relogio;
   eventos: EventosJarvis;
@@ -21,13 +23,15 @@ export interface DependenciasApp {
 
 @Module({})
 export class AppModule {
-  /** Monta o módulo raiz com o token desta abertura, o banco e o relógio. */
-  static com({ token, banco, relogio, eventos }: DependenciasApp): DynamicModule {
+  /** Monta o módulo raiz com o token desta abertura, as origens da tela, o banco e o relógio. */
+  static com({ token, origens, banco, relogio, eventos }: DependenciasApp): DynamicModule {
     return {
       module: AppModule,
       imports: [NucleoModule.com(banco, relogio, eventos), SaudeModule, TarefasModule, ConfigModule],
       providers: [
         { provide: TOKEN_JARVIS, useValue: token },
+        { provide: ORIGENS_JARVIS, useValue: origens },
+        GatewayWs,
         { provide: APP_GUARD, useClass: GuardaToken },
         { provide: APP_FILTER, useClass: FiltroErros },
       ],
