@@ -1,4 +1,5 @@
-// Moldura do painel (seção 6): topo com pedido e falar, abas Agenda, Conversa e Ajustes.
+// Moldura do painel (seção 6): topo com pedido e falar, abas Agenda, Conversa e Ajustes; na primeira
+// abertura, as boas-vindas no lugar de tudo.
 // Quem ouve e fala é o widget; o painel manda `ativar`/`parar` e mostra o estado. Para sair: bandeja.
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
@@ -6,6 +7,8 @@ import type { EstadoJarvis, RespostaConversa } from '../../../shared/tipos';
 import { ouvirMic, tentarDeNovo } from '../audio/captura';
 import type { SituacaoMic } from '../audio/captura';
 import { chamarApi, textoDoErro } from '../api';
+import { BoasVindas } from '../boasVindas/BoasVindas';
+import { useConfig } from '../config';
 import { enviarMensagem, ouvirConexao, ouvirEvento } from '../ws';
 import { Agenda, ehAvisoSemIa } from './Agenda/Agenda';
 import { Ajustes } from './Ajustes';
@@ -47,6 +50,7 @@ export function Painel() {
   const [ouvido, setOuvido] = useState<string | null>(null);
   /** Muda a cada pedido enviado, para a aba Conversa recarregar. */
   const [versaoConversa, setVersaoConversa] = useState(0);
+  const { config, alterar } = useConfig();
 
   const enviar = (e: FormEvent) => {
     e.preventDefault();
@@ -95,6 +99,9 @@ export function Painel() {
     setAba(nova);
     botoes.current.get(nova)?.focus();
   };
+
+  // Primeira abertura (ou "Rever as boas-vindas"): os 3 passos ocupam o painel até serem concluídos.
+  if (config && !config.boasVindasConcluidas) return <BoasVindas config={config} alterar={alterar} />;
 
   return (
     <div className="painel">

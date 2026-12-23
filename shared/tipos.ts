@@ -55,17 +55,22 @@ export interface Ajustes {
   velocidade: number;
   tratamento: string;
   saudacao: boolean;
+  /** Atalho global no formato do Electron ("Ctrl+Shift+J"). */
   atalho: string;
   iniciarComWindows: boolean;
+  /** As boas-vindas (3 passos) já foram feitas ou puladas. Apagar os dados do app volta a false. */
+  boasVindasConcluidas: boolean;
 }
 
 /** Resposta de GET e PATCH /api/config. */
 export interface RespostaConfig extends Ajustes {
   temChave: boolean;
   usoIa: { hoje: number; limite: number };
+  /** O atalho não pôde ser registrado (ocupado por outro programa ou inválido): problema e solução. */
+  avisoAtalho: string | null;
 }
 
-/** Resposta de POST /api/config/testar-chave. */
+/** Resposta de POST /api/config/testar-chave e POST /api/voz/testar. */
 export interface ResultadoTesteChave {
   ok: boolean;
   mensagem: string;

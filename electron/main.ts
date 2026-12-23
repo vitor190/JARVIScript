@@ -56,6 +56,10 @@ const ajustesAplicados: { atalho: string | null; iniciarComWindows: boolean | nu
 let situacaoAtalho: SituacaoAtalho | null = null;
 /** Último estado da conversa vindo do backend (pode chegar antes de a bandeja existir). */
 let ultimoEstado = { estado: 'carregando', detalhe: 'carregando' };
+/** Janelas e bandeja já criadas (o fim de `iniciar`). */
+let iniciado = false;
+/** As boas-vindas ainda não foram feitas: o painel abre mesmo com `--oculto`. */
+let boasVindasPendentes = false;
 
 /** Lembrete vindo do backend (ver backend/src/main.ts). */
 interface MensagemLembrete {
@@ -154,7 +158,9 @@ async function iniciar(): Promise<void> {
   widget.abrir();
 
   // Aberto pela inicialização do Windows: só o widget e a bandeja; o painel abre quando pedido.
-  if (!abertoPeloWindows()) abrirPainel();
+  // Exceção: na primeira abertura (boas-vindas por fazer), o painel abre de qualquer jeito.
+  iniciado = true;
+  if (!abertoPeloWindows() || boasVindasPendentes) abrirPainel();
 }
 
 /** Bandeja e atalho mandam ao backend as mesmas mensagens que uma janela manda pelo /ws. */
@@ -163,13 +169,20 @@ function comando(mensagem: { tipo: 'ativar' } | { tipo: 'mudo'; valor: boolean }
 }
 
 /** Ajustes que o processo principal aplica: atalho global e iniciar com o Windows. */
-function aplicarAjustes(msg: { atalho?: unknown; iniciarComWindows?: unknown }): void {
+function aplicarAjustes(msg: { atalho?: unknown; iniciarComWindows?: unknown; boasVindasConcluidas?: unknown }): void {
   if (saindo) return;
+  // Só na primeira mensagem: fechar o painel durante as boas-vindas não faz ele reabrir sozinho.
+  if (ajustesAplicados.atalho === null && msg.boasVindasConcluidas === false) {
+    boasVindasPendentes = true;
+    if (iniciado) mostrarPainel();
+  }
   if (typeof msg.atalho === 'string' && msg.atalho !== ajustesAplicados.atalho) {
     ajustesAplicados.atalho = msg.atalho;
     situacaoAtalho = registrarAtalho(msg.atalho, () => comando({ tipo: 'ativar' }));
     bandeja?.atualizar(situacaoNaBandeja());
     const aviso = textoAvisoAtalho(situacaoAtalho);
+    // Ajustes mostra o aviso também (o backend guarda e avisa a tela com o evento `config`).
+    backend?.postMessage({ tipo: 'atalho', aviso });
     if (aviso) {
       console.error('[jarvis]', aviso);
       notificar({ title: 'Atalho do Jarvis indisponível', body: aviso });
@@ -251,7 +264,7 @@ function iniciarBackend(token: string, origemTela: string): Promise<number> {
         ultimoEstado = { estado: msg.estado, detalhe: msg.detalhe };
         bandeja?.atualizar(ultimoEstado);
       } else if (msg.tipo === 'ajustes') {
-        aplicarAjustes(msg as { atalho?: unknown; iniciarComWindows?: unknown });
+        aplicarAjustes(msg as { atalho?: unknown; iniciarComWindows?: unknown; boasVindasConcluidas?: unknown });
       } else if (msg.tipo === 'pronto' && typeof msg.porta === 'number') {
         clearTimeout(limite);
         resolver(msg.porta);

@@ -747,3 +747,162 @@ h2 {
 .passo-a-passo li {
   margin: 4px 0;
 }
+.secao-ajustes + .secao-ajustes {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--linhas);
+}
+.campo-ajuste {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 16px;
+}
+.campo-ajuste select,
+.campo-ajuste input[type='text'] {
+  padding: 5px 8px;
+  border: 1px solid var(--linhas);
+  border-radius: 6px;
+  background: var(--fundo);
+}
+.campo-ajuste select {
+  max-width: 420px;
+}
+.linha-form input.deslizante {
+  flex: 0 1 220px;
+  min-width: 140px;
+  padding: 0;
+  border: 0;
+  accent-color: var(--latao);
+}
+.numero {
+  align-self: center;
+  min-width: 3.2em;
+  font-variant-numeric: tabular-nums;
+}
+.grupo-opcoes {
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+.grupo-opcoes legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+.opcao {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 6px 0;
+  cursor: pointer;
+}
+.opcao input {
+  margin-top: 3px;
+  accent-color: var(--latao);
+}
+.dica.bloco {
+  display: block;
+}
+.dica.recuo {
+  margin-left: 24px;
+}
+.situacao-mic {
+  margin-top: 8px;
+  color: var(--texto-secundario);
+  font-size: 0.85rem;
+}
+.campo-atalho {
+  min-width: 200px;
+  padding: 5px 10px;
+  border: 1px solid var(--linhas);
+  border-radius: 6px;
+  background: var(--fundo);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.campo-atalho.gravando {
+  border-color: var(--latao);
+  color: var(--latao);
+}
+
+/* Boas-vindas da primeira abertura */
+.boas-vindas {
+  display: flex;
+  height: 100%;
+  overflow-y: auto;
+  padding: 32px 24px;
+  background: var(--fundo);
+}
+.caixa-boas-vindas {
+  width: 100%;
+  max-width: 640px;
+  margin: auto;
+  padding: 24px 28px;
+  border: 1px solid var(--linhas);
+  border-radius: var(--raio);
+  background: var(--superficie);
+}
+.caixa-boas-vindas > .secundario {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.caixa-boas-vindas h2 {
+  margin: 4px 0 12px;
+  font-size: 1.3rem;
+}
+.caixa-boas-vindas h3 {
+  margin: 20px 0 6px;
+  font-size: 0.95rem;
+}
+.caixa-boas-vindas h2:focus {
+  outline: none;
+}
+.caixa-boas-vindas h2:focus-visible {
+  outline: 2px solid var(--latao);
+}
+.trilha-passos {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--texto-secundario);
+}
+.trilha-passos li {
+  flex: 1;
+  padding-top: 6px;
+  border-top: 3px solid var(--linhas);
+}
+.trilha-passos li.feito {
+  border-top-color: var(--texto-secundario);
+}
+.trilha-passos li.atual {
+  border-top-color: var(--latao);
+  color: var(--texto);
+}
+.corpo-passo p {
+  margin: 8px 0;
+}
+.corpo-passo .situacao-mic,
+.corpo-passo .aviso-mic {
+  margin-top: 10px;
+}
+.ouvido-teste {
+  padding: 8px 10px;
+  border-left: 3px solid var(--linhas);
+  background: var(--fundo);
+}
+.dicas-uso {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+.dicas-uso li {
+  margin: 4px 0;
+}
+.acoes-passo {
+  display: flex;
+  gap: 8px;
+  margin-top: 24px;
+}

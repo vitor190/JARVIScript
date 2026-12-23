@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { erroAtalho } from '../../../shared/atalho.js';
 import type { Ajustes, RespostaConfig } from '../../../shared/tipos.js';
 import { ChaveIa } from '../assistente/chave.js';
 import { CotasIa } from '../assistente/cotas.js';
@@ -19,6 +20,7 @@ export const AJUSTES_PADRAO: Readonly<Ajustes> = {
   saudacao: true,
   atalho: 'Ctrl+Shift+J',
   iniciarComWindows: true,
+  boasVindasConcluidas: false,
 };
 
 export { LIMITE_DIARIO_IA } from '../assistente/cotas.js';
@@ -46,8 +48,9 @@ const VALIDADORES: Record<keyof Ajustes, Validador> = {
     typeof v === 'number' && Number.isFinite(v) && v >= 0.5 && v <= 2 ? null : '"velocidade" precisa ser um número de 0.5 a 2.',
   tratamento: texto(1, 40, '"tratamento"'),
   saudacao: booleano('"saudacao"'),
-  atalho: texto(1, 60, '"atalho"'),
+  atalho: erroAtalho,
   iniciarComWindows: booleano('"iniciarComWindows"'),
+  boasVindasConcluidas: booleano('"boasVindasConcluidas"'),
 };
 
 /** Valida um PATCH de ajustes. Campos desconhecidos são recusados. */
@@ -70,6 +73,9 @@ export function validarAjustes(corpo: unknown): Partial<Ajustes> {
 
 @Injectable()
 export class ConfigService {
+  /** Aviso do processo principal quando o atalho não pôde ser registrado (só na memória). */
+  private avisoAtalho: string | null = null;
+
   constructor(
     @Inject(BANCO) private readonly banco: Banco,
     @Inject(EventosJarvis) private readonly eventos: EventosJarvis,
@@ -95,7 +101,14 @@ export class ConfigService {
   }
 
   resposta(): RespostaConfig {
-    return { ...this.ajustes(), temChave: this.chave.tem, usoIa: this.cotas.uso() };
+    return { ...this.ajustes(), temChave: this.chave.tem, usoIa: this.cotas.uso(), avisoAtalho: this.avisoAtalho };
+  }
+
+  /** O processo principal conta se o atalho foi registrado; Ajustes mostra o aviso (evento `config`). */
+  definirAvisoAtalho(aviso: string | null): void {
+    if (aviso === this.avisoAtalho) return;
+    this.avisoAtalho = aviso;
+    this.eventos.emit('config');
   }
 
   alterar(corpo: unknown): RespostaConfig {

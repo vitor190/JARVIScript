@@ -1,8 +1,8 @@
 // Ponto de entrada do backend, rodando num utilityProcess do Electron.
 // Recebe o token pelo canal com o processo principal e responde com a porta.
 // Depois, manda ao processo principal os lembretes (notificação), o estado da conversa (bandeja) e os ajustes
-// que ele aplica (atalho, iniciar com o Windows); recebe dele a soneca, a chave da IA, os comandos da bandeja
-// e do atalho (`ativar`, `mudo`) e o pedido de encerrar (fecha o banco antes de sair).
+// que ele aplica (atalho, iniciar com o Windows, abrir o painel para as boas-vindas); recebe dele a soneca, a chave da IA, os comandos da bandeja
+// e do atalho (`ativar`, `mudo`), se o atalho foi registrado e o pedido de encerrar (fecha o banco antes de sair).
 import type { Server } from 'node:http';
 import path from 'node:path';
 import type { INestApplication } from '@nestjs/common';
@@ -43,6 +43,12 @@ interface MensagemComando {
   mensagem: unknown;
 }
 
+/** Resultado do registro do atalho global no processo principal (null = registrado). */
+interface MensagemAtalho {
+  tipo: 'atalho';
+  aviso: string | null;
+}
+
 /** O app vai fechar: fechar o banco (sem deixar -wal/-shm para trás) e sair. */
 interface MensagemEncerrar {
   tipo: 'encerrar';
@@ -68,8 +74,9 @@ let chavePendente: string | null = null;
 let eventosApp: EventosJarvis | null = null;
 
 portaPai.on('message', async ({ data }) => {
-  const msg = data as MensagemIniciar | MensagemAdiar | MensagemChave | MensagemComando | MensagemEncerrar;
+  const msg = data as MensagemIniciar | MensagemAdiar | MensagemChave | MensagemComando | MensagemAtalho | MensagemEncerrar;
   if (msg?.tipo === 'adiar') return adiar(msg);
+  if (msg?.tipo === 'atalho') return avisoAtalho(msg);
   if (msg?.tipo === 'chave') return definirChave(msg);
   if (msg?.tipo === 'comando') return comando(msg);
   if (msg?.tipo === 'encerrar') return encerrar();
@@ -106,8 +113,8 @@ portaPai.on('message', async ({ data }) => {
     portaPai.postMessage({ tipo: 'pronto', porta });
     const config = app.get(ConfigService);
     const mandarAjustes = () => {
-      const { atalho, iniciarComWindows } = config.ajustes();
-      portaPai.postMessage({ tipo: 'ajustes', atalho, iniciarComWindows });
+      const { atalho, iniciarComWindows, boasVindasConcluidas } = config.ajustes();
+      portaPai.postMessage({ tipo: 'ajustes', atalho, iniciarComWindows, boasVindasConcluidas });
     };
     eventos.on('config', mandarAjustes);
     mandarAjustes();
@@ -125,6 +132,11 @@ function adiar(msg: MensagemAdiar): void {
   } catch (erro) {
     console.error('[backend] Não consegui adiar o lembrete:', erro);
   }
+}
+
+function avisoAtalho(msg: MensagemAtalho): void {
+  if (!appIniciado) return;
+  appIniciado.get(ConfigService).definirAvisoAtalho(typeof msg.aviso === 'string' ? msg.aviso.slice(0, 500) : null);
 }
 
 function definirChave(msg: MensagemChave): void {
