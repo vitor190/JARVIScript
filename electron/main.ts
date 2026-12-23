@@ -17,6 +17,7 @@ import type { NotificationConstructorOptions, UtilityProcess } from 'electron';
 import { desligarAtalho, registrarAtalho, textoAvisoAtalho } from './atalho.js';
 import type { SituacaoAtalho } from './atalho.js';
 import { Bandeja } from './bandeja.js';
+import { lerAmbienteDev } from './ambienteDev.js';
 import { abertoPeloWindows, aplicarInicioComWindows } from './inicioWindows.js';
 import { Widget } from './widget.js';
 import { randomBytes } from 'node:crypto';
@@ -33,6 +34,10 @@ const TEMPO_MAXIMO_BACKEND_MS = 20_000;
  * senão o Windows guarda o ícone do electron.exe para esse id e o mostra na barra de tarefas do app instalado.
  */
 const ID_APP = app.isPackaged ? 'br.vitor.jarvisscript' : 'br.vitor.jarvisscript.dev';
+/** Só no `npm run dev`: backend/.env (pasta de dados, chave e modelo da IA). Instalado, nunca é lido. */
+const AMBIENTE_DEV = app.isPackaged ? null : lerAmbienteDev(app.getAppPath());
+// Antes da instância única: dados de desenvolvimento ficam longe dos do uso real.
+if (AMBIENTE_DEV?.pastaDados) app.setPath('userData', AMBIENTE_DEV.pastaDados);
 
 /** Arquivo com a chave da OpenRouter cifrada (DPAPI do Windows, via safeStorage). */
 const ARQUIVO_CHAVE = 'chave-openrouter.bin';
@@ -139,7 +144,7 @@ async function iniciar(): Promise<void> {
     return { ok: true };
   });
 
-  backend?.postMessage({ tipo: 'chave', chave: await lerChave() });
+  backend?.postMessage({ tipo: 'chave', chave: AMBIENTE_DEV?.chave ?? (await lerChave()) });
 
   const urlTela = URL_DEV ?? `${ORIGEM_APP}/`;
   bandeja = new Bandeja(path.join(app.getAppPath(), 'icones', 'bandeja.png'), {
@@ -292,6 +297,7 @@ function iniciarBackend(token: string, origemTela: string): Promise<number> {
       origens: [origemTela],
       pastaDados: app.getPath('userData'),
       pastaModelos: pastaModelos(),
+      modeloFixo: AMBIENTE_DEV?.modelo ?? null,
     });
   });
 }

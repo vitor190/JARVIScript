@@ -21,6 +21,8 @@ export interface OpcoesIa {
   /** Limite de cada pedido, em ms. */
   tempoLimiteMs: number;
   fetch: typeof globalThis.fetch;
+  /** Só no `npm run dev` (OPENROUTER_MODELO do backend/.env): usado no lugar do modelo de Ajustes. */
+  modeloFixo?: string | null;
 }
 
 export const OPCOES_IA_PADRAO: Readonly<OpcoesIa> = {
@@ -103,7 +105,8 @@ export class ClienteOpenRouter {
    * Pede a resposta à IA e devolve o texto que ela escreveu (ainda por extrair e validar).
    * Gasta um pedido; dois só quando o modelo recusa o formato estruturado pela primeira vez.
    */
-  async conversar(chave: string | null, modelo: string, mensagens: MensagemIa[]): Promise<string> {
+  async conversar(chave: string | null, modeloAjustes: string, mensagens: MensagemIa[]): Promise<string> {
+    const modelo = this.opcoes.modeloFixo ?? modeloAjustes;
     if (!chave) throw new ErroIa('semChave', 'falta a chave da OpenRouter (cole em Ajustes).');
     // Custo zero: a trava vale aqui também, não só na validação dos ajustes.
     if (!modeloGratis(modelo)) throw new ErroIa('modelo', `o modelo "${modelo}" não é grátis e foi recusado.`);

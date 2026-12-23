@@ -117,6 +117,27 @@ npm run dev        # baixa os modelos de voz se faltarem (~175 MB, uma vez) e ab
 | `npm run exe` | Gera `executavel/Jarvis Script <versão> instalador.exe` e `... portatil.exe` (já leva os modelos) |
 | `npm run icones` | Redesenha os ícones de `icones/` (script em Node, sem programa externo) |
 
+### Configuração do desenvolvimento (`.env`)
+
+Opcional e só para o `npm run dev`; o app instalado ignora esses arquivos e se configura em Ajustes.
+Copie o exemplo, tire o `.example` do nome e preencha. Os `.env` nunca vão para o Git.
+
+| Arquivo | Variável | Para quê |
+|---|---|---|
+| `backend/.env` | `JARVIS_PASTA_DADOS` | Pasta do banco (`jarvis.db`) e dos dados. O exemplo usa `./dados-dev`, longe das suas tarefas reais |
+| `backend/.env` | `OPENROUTER_CHAVE` | Chave da IA grátis, usada no lugar da salva em Ajustes (fica só na memória) |
+| `backend/.env` | `OPENROUTER_MODELO` | Modelo no lugar do de Ajustes. Só `openrouter/free` ou `*:free`; um pago impede o app de abrir |
+| `frontend/.env` | `JARVIS_PORTA_TELA` | Porta do Vite (padrão 5173), se ela estiver ocupada |
+
+O banco não tem endereço, usuário nem senha: é um arquivo SQLite. A tela não tem nada a configurar
+sobre o backend: o Electron entrega endereço e token a cada abertura. Mudou o `.env`? Feche e rode
+`npm run dev` de novo.
+
+```
+copy backend\.env.example backend\.env
+copy frontend\.env.example frontend\.env
+```
+
 Pastas: `electron/` (processo principal e preload), `backend/` (NestJS, banco, voz, assistente),
 `frontend/` (React/Vite), `shared/` (tipos, datas e interpretador local usados pelos dois lados),
 `scripts/`, `icones/`, `build/instalador.nsh` (desinstalador). A especificação completa está em

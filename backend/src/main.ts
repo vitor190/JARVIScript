@@ -8,6 +8,7 @@ import path from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { criarApp, escutar } from './app.js';
 import { ChaveIa } from './assistente/chave.js';
+import { modeloGratis } from './assistente/openrouter.js';
 import { ARQUIVO_BANCO, BANCO } from './banco/banco.js';
 import type { Banco } from './banco/banco.js';
 import { ConfigService } from './config/config.service.js';
@@ -23,6 +24,8 @@ interface MensagemIniciar {
   pastaDados: string;
   /** Pasta dos modelos de voz (no dev, modelos/ do projeto). */
   pastaModelos?: string;
+  /** Só no `npm run dev` (OPENROUTER_MODELO do backend/.env): modelo usado no lugar do de Ajustes. */
+  modeloFixo?: string | null;
 }
 
 /** O usuário clicou em "Adiar 10 min" na notificação. */
@@ -83,6 +86,11 @@ portaPai.on('message', async ({ data }) => {
   if (msg?.tipo !== 'iniciar' || iniciado) return;
   iniciado = true;
   try {
+    const modeloFixo = typeof msg.modeloFixo === 'string' ? msg.modeloFixo : null;
+    // Custo zero: um modelo pago no .env impede a abertura em vez de ser ignorado em silêncio.
+    if (modeloFixo && !modeloGratis(modeloFixo)) {
+      throw new Error(`OPENROUTER_MODELO="${modeloFixo}" no backend/.env não é grátis. Use "openrouter/free" ou um modelo terminado em ":free".`);
+    }
     const eventos = new EventosJarvis();
     eventosApp = eventos;
     // Assinado antes de criar o app: os perdidos são avisados já na abertura.
@@ -105,6 +113,7 @@ portaPai.on('message', async ({ data }) => {
       arquivoBanco: path.join(msg.pastaDados, ARQUIVO_BANCO),
       eventos,
       pastaModelos: typeof msg.pastaModelos === 'string' ? msg.pastaModelos : null,
+      ia: { modeloFixo },
     });
     appIniciado = app;
     if (chavePendente) app.get(ChaveIa).definir(chavePendente);

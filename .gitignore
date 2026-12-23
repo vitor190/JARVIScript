@@ -3,3 +3,6 @@ dist/
 modelos/
 executavel/
 .env
+.env.*
+!.env.example
+dados-dev/

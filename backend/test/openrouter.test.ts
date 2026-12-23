@@ -106,7 +106,7 @@ async function simulador() {
   return { url: `http://127.0.0.1:${port}/api/v1`, fila, recebidos, pedidosChat };
 }
 
-async function subir({ chave = CHAVE as string | null, tempoLimiteMs = 2_000, url = '' } = {}) {
+async function subir({ chave = CHAVE as string | null, tempoLimiteMs = 2_000, url = '', modeloFixo = null as string | null } = {}) {
   const sim = await simulador();
   const eventos = new EventosJarvis();
   const avisos: string[] = [];
@@ -120,7 +120,7 @@ async function subir({ chave = CHAVE as string | null, tempoLimiteMs = 2_000, ur
     arquivoBanco: ':memory:',
     relogio,
     eventos,
-    ia: { url: url || sim.url, tempoLimiteMs },
+    ia: { url: url || sim.url, tempoLimiteMs, modeloFixo },
   });
   abertos.push(app);
   const porta = await escutar(app);
@@ -147,6 +147,21 @@ async function subir({ chave = CHAVE as string | null, tempoLimiteMs = 2_000, ur
 // ───────────────────────── testes ─────────────────────────
 
 describe('IA (OpenRouter simulada)', () => {
+  it('modelo do backend/.env (dev): usado no lugar do de Ajustes', async () => {
+    const { sim, pedir } = await subir({ modeloFixo: 'meta-llama/llama-3.3-70b-instruct:free' });
+    sim.fila.push(jsonDoModelo('Certo, senhor.'));
+    const r = await pedir('oi');
+    assert.equal(r.fonte, 'ia');
+    assert.equal(sim.pedidosChat()[0]!.corpo!.model, 'meta-llama/llama-3.3-70b-instruct:free');
+  });
+
+  it('modelo pago no backend/.env (dev): recusado, nenhum pedido sai e o plano B responde', async () => {
+    const { sim, pedir } = await subir({ modeloFixo: 'openai/gpt-4o' });
+    const r = await pedir('lista minhas tarefas');
+    assert.equal(r.fonte, 'local');
+    assert.equal(sim.pedidosChat().length, 0);
+  });
+
   it('sucesso: fala da IA, ações executadas, fonte ia e um pedido só', async () => {
     const { sim, api, pedir, uso, avisos, respostas } = await subir();
     sim.fila.push(
