@@ -83,3 +83,29 @@ describe('WebSocket /ws', () => {
     assert.equal(eventos.listenerCount('tarefas'), 0);
   });
 });
+
+describe('mensagens da janela', () => {
+  it('aceita parar, fimFala, ativar, mudo e erroMic; recusa o resto', async () => {
+    const { lerMensagemJanela } = await import('../src/ws/gateway.js');
+    assert.deepEqual(lerMensagemJanela('{"tipo":"parar"}'), { tipo: 'parar' });
+    assert.deepEqual(lerMensagemJanela('{"tipo":"fimFala","fala":3}'), { tipo: 'fimFala', fala: 3 });
+    assert.deepEqual(lerMensagemJanela('{"tipo":"ativar"}'), { tipo: 'ativar' });
+    assert.deepEqual(lerMensagemJanela('{"tipo":"mudo","valor":true}'), { tipo: 'mudo', valor: true });
+    assert.deepEqual(lerMensagemJanela('{"tipo":"erroMic","texto":" Sem microfone. "}'), { tipo: 'erroMic', texto: 'Sem microfone.' });
+    assert.equal(lerMensagemJanela('{"tipo":"mudo","valor":"sim"}'), null);
+    assert.equal(lerMensagemJanela('{"tipo":"erroMic","texto":""}'), null);
+    assert.equal(lerMensagemJanela('{"tipo":"fimFala","fala":1.5}'), null);
+    assert.equal(lerMensagemJanela('{"tipo":"outro"}'), null);
+    assert.equal(lerMensagemJanela('não é json'), null);
+    assert.equal(lerMensagemJanela('{"tipo":"erroMic","texto":"' + 'x'.repeat(400) + '"}')?.tipo, 'erroMic');
+  });
+
+  it('quadros binários viram o evento interno audioJanela', async () => {
+    const { porta, eventos } = await subir();
+    const ws = await conectar(`ws://127.0.0.1:${porta}/ws?token=${TOKEN}`, ORIGEM);
+    const chegou = new Promise<Buffer>((r) => eventos.once('audioJanela', r));
+    ws.send(Buffer.from([1, 0, 2, 0]));
+    assert.deepEqual([...(await chegou)], [1, 0, 2, 0]);
+    ws.terminate();
+  });
+});

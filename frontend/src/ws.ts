@@ -72,6 +72,15 @@ export function enviarMensagem(mensagem: MensagemJanela): void {
   if (socketAtual?.readyState === WebSocket.OPEN) socketAtual.send(JSON.stringify(mensagem));
 }
 
+/** Acima disso esperando para sair, o quadro de áudio é descartado (a conexão está lenta ou presa). */
+const LIMITE_FILA_AUDIO = 256 * 1024;
+
+/** Manda um quadro de áudio do microfone (PCM 16 bits, mono, 16 kHz). Sem conexão, ele se perde. */
+export function enviarAudio(quadro: ArrayBuffer): void {
+  if (socketAtual?.readyState !== WebSocket.OPEN || socketAtual.bufferedAmount > LIMITE_FILA_AUDIO) return;
+  socketAtual.send(quadro);
+}
+
 /** Avisa quando a conexão abre (true) ou cai (false). Chama logo com o valor atual. */
 export function ouvirConexao(ouvinte: OuvinteConexao): () => void {
   iniciar();

@@ -671,6 +671,13 @@ h2 {
   flex: 1;
 }
 
+/* Microfone com problema: o problema e a solução, em destaque */
+.aviso-mic {
+  border-left-color: var(--coral);
+  color: var(--texto);
+  font-size: 0.9rem;
+}
+
 /* Ajustes */
 .ajustes {
   height: 100%;

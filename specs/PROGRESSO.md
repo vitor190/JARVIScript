@@ -12,7 +12,7 @@ Situação: a fazer, em andamento ou pronta. Data no formato AAAA-MM-DD.
 | 05 Entender português sem IA | pronta | 2026-12-23 | Interpretador local (`shared/interpretador/`) com todas as frases de 5.6; `/api/conversa` (GET, POST, DELETE) grava `mensagens` e emite `resposta` com `fonte: local`; campo de pedido no topo e aba Conversa com Limpar. Falta o Vitor digitar os pedidos do roteiro |
 | 06 Ligar a IA | pronta | 2026-12-23 | Cliente OpenRouter (um pedido por comando, 25 s, json_schema com recuo lembrado, JSON sujo), trava de modelo grátis, cotas 50/dia e 429 por minuto/dia, plano B com aviso; chave com safeStorage; Ajustes de IA. Falta o Vitor criar a chave e pedir "reorganiza meu dia, estou cansado" |
 | 07 Jarvis fala | pronta | 2026-12-23 | `npm run modelos` baixa os 3 modelos com SHA-256 e extração em Node; voz Piper no backend (frase a frase, WAV pelo /ws), fila com `fimFala`/tempo limite, "parar" corta na hora, reserva `speechSynthesis`; fala respostas, lembretes e saudação ao abrir. Falta o Vitor ouvir (roteiro na tarefa) |
-| 08 Jarvis ouve | a fazer | | |
+| 08 Jarvis ouve | pronta | 2026-12-23 | Captura no AudioWorklet (16 kHz, eco e ruído), VAD e reconhecedor offline no backend com bpeVocab/hotword, palavra de ativação com a tabela de 5.4, evento `transcricao` (faixa "Ouvi"), fala sem o nome descartada sem log, microfone só para a origem do app, orientação para microfone negado/ausente. Falta o Vitor falar 10× "Jarvis, que horas são?" (roteiro na tarefa) |
 | 09 Conversa completa | a fazer | | |
 | 10 Viver em segundo plano | a fazer | | |
 | 11 Ajustes e primeira abertura | a fazer | | |

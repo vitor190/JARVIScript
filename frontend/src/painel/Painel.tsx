@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import type { EstadoJarvis, RespostaConversa } from '../../../shared/tipos';
+import { ouvirMic, tentarDeNovo } from '../audio/captura';
+import type { SituacaoMic } from '../audio/captura';
 import { ouvirTocando, pararFala } from '../audio/tocador';
 import { chamarApi, textoDoErro } from '../api';
 import { ouvirConexao, ouvirEvento } from '../ws';
@@ -17,11 +19,15 @@ const ABAS: { id: Aba; nome: string }[] = [
   { id: 'ajustes', nome: 'Ajustes' },
 ];
 
-/** Texto do estado no topo. Ouvir pelo microfone chega na Tarefa 08. */
-function textoEstado(conectado: boolean, estado: { estado: EstadoJarvis; detalhe: string } | null): string {
+/** Texto do estado no topo, com a situação do microfone quando ele está parado. */
+function textoEstado(conectado: boolean, estado: { estado: EstadoJarvis; detalhe: string } | null, mic: SituacaoMic): string {
   if (!conectado) return 'reconectando…';
   if (!estado) return 'conectado';
   if (estado.estado === 'falando') return 'falando…';
+  if (estado.estado !== 'dormindo') return estado.detalhe;
+  if (mic.tipo === 'ligado') return `${estado.detalhe} · diga "Jarvis"`;
+  if (mic.tipo === 'abrindo') return `${estado.detalhe} · abrindo o microfone…`;
+  if (mic.tipo === 'erro') return `${estado.detalhe} · sem microfone`;
   return estado.detalhe;
 }
 
@@ -37,6 +43,9 @@ export function Painel() {
   const [resposta, setResposta] = useState<{ texto: string; erro: boolean } | null>(null);
   /** Por que a última resposta veio sem IA (evento `aviso`), mostrado em qualquer aba. */
   const [avisoIa, setAvisoIa] = useState<string | null>(null);
+  const [mic, setMic] = useState<SituacaoMic>({ tipo: 'desligado', motivo: '' });
+  /** A última frase ouvida com o nome "Jarvis" (evento `transcricao`). */
+  const [ouvido, setOuvido] = useState<string | null>(null);
   /** Muda a cada pedido enviado, para a aba Conversa recarregar. */
   const [versaoConversa, setVersaoConversa] = useState(0);
 
@@ -61,6 +70,8 @@ export function Painel() {
   useEffect(() => ouvirConexao(setConectado), []);
   useEffect(() => ouvirEvento('estado', (e) => setEstado({ estado: e.estado, detalhe: e.detalhe })), []);
   useEffect(() => ouvirTocando(setTocando), []);
+  useEffect(() => ouvirMic(setMic), []);
+  useEffect(() => ouvirEvento('transcricao', (e) => setOuvido(e.texto)), []);
   const falando = tocando || estado?.estado === 'falando';
   useEffect(
     () =>
@@ -90,7 +101,7 @@ export function Painel() {
       <header className="topo">
         <span className="marca">Jarvis</span>
         <span className={`estado ${conectado ? '' : 'estado-fora'}`} role="status">
-          <span aria-hidden="true">{falando ? '●' : '○'}</span> {textoEstado(conectado, estado)}
+          <span aria-hidden="true">{falando ? '●' : '○'}</span> {textoEstado(conectado, estado, mic)}
         </span>
         <form className="form-pedido" onSubmit={enviar} aria-label="Pedido ao Jarvis">
           <input
@@ -113,7 +124,7 @@ export function Painel() {
             parar
           </button>
         ) : (
-          <button type="button" className="botao" disabled title="Ouvir pelo microfone chega numa próxima versão.">
+          <button type="button" className="botao" disabled title='Por enquanto, diga "Jarvis" ao microfone. O botão passa a funcionar na próxima versão.'>
             falar
           </button>
         )}
@@ -128,6 +139,23 @@ export function Painel() {
       </header>
 
       <div className="resposta-topo" aria-live="polite">
+        {mic.tipo === 'erro' && (
+          <div className="aviso-ia aviso-mic" role="alert">
+            <span>{mic.texto}</span>
+            <button type="button" className="botao" onClick={tentarDeNovo}>
+              Tentar de novo
+            </button>
+          </div>
+        )}
+        {ouvido && (
+          <div className="balao balao-ouvido">
+            <span className="autor">Ouvi</span>
+            <span className="texto-balao">{ouvido}</span>
+            <button type="button" className="botao-icone" aria-label="Fechar o que foi ouvido" onClick={() => setOuvido(null)}>
+              ×
+            </button>
+          </div>
+        )}
         {resposta && aba !== 'conversa' && (
           <div className={`balao ${resposta.erro ? 'balao-erro' : ''}`}>
             <span className="autor">Jarvis</span>

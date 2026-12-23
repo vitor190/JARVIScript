@@ -88,10 +88,20 @@ export type EventoServidor =
   | { tipo: 'audio'; fala: number; wav: string; ultimo: boolean }
   /** Sem a voz própria: a janela fala o texto com `speechSynthesis`, na velocidade dos ajustes. */
   | { tipo: 'falaSistema'; fala: number; texto: string; velocidade: number }
-  | { tipo: 'pararAudio' };
+  | { tipo: 'pararAudio' }
+  /** O que ele ouviu com o nome "Jarvis" (`texto`) e o pedido sem o nome (`pedido`, vazio se só chamou). */
+  | { tipo: 'transcricao'; texto: string; pedido: string };
 
-/** Mensagens JSON da janela para o backend pelo /ws (seção 5.3). As do microfone chegam na Tarefa 08. */
-export type MensagemJanela = { tipo: 'parar' } | { tipo: 'fimFala'; fala: number };
+/**
+ * Mensagens JSON da janela para o backend pelo /ws (seção 5.3). O áudio do microfone vai em quadros binários
+ * (PCM 16 bits, mono, 16 kHz). `erroMic` avisa que o microfone não abriu (texto com problema e solução).
+ */
+export type MensagemJanela =
+  | { tipo: 'parar' }
+  | { tipo: 'fimFala'; fala: number }
+  | { tipo: 'ativar' }
+  | { tipo: 'mudo'; valor: boolean }
+  | { tipo: 'erroMic'; texto: string };
 
 /** Tipos de ação no formato da IA (seção 5.5). */
 export type TipoAcao = 'criar' | 'atualizar' | 'concluir' | 'reabrir' | 'excluir' | 'adiar' | 'desfazer';

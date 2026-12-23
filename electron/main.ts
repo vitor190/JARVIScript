@@ -74,8 +74,21 @@ async function iniciar(): Promise<void> {
   const porta = await iniciarBackend(token, origemTela);
   const conexao: Conexao = { endereco: `http://127.0.0.1:${porta}`, token };
 
-  // Nenhuma permissão (câmera, microfone etc.) por enquanto.
-  session.defaultSession.setPermissionRequestHandler((_wc, _perm, responder) => responder(false));
+  // Só o microfone, e só para a tela do próprio app. Câmera, tela, notificações do navegador etc.: negadas.
+  const daTela = (url: string | undefined) => {
+    try {
+      return !!url && origemDe(url) === origemTela;
+    } catch {
+      return false;
+    }
+  };
+  session.defaultSession.setPermissionRequestHandler((_wc, permissao, responder, detalhes) => {
+    const tipos = 'mediaTypes' in detalhes ? (detalhes.mediaTypes ?? []) : [];
+    responder(permissao === 'media' && daTela(detalhes.requestingUrl) && tipos.length > 0 && tipos.every((t) => t === 'audio'));
+  });
+  session.defaultSession.setPermissionCheckHandler(
+    (_wc, permissao, origem, detalhes) => permissao === 'media' && daTela(origem) && detalhes.mediaType === 'audio',
+  );
 
   if (!URL_DEV) registrarProtocolo(porta);
 

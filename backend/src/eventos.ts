@@ -25,8 +25,10 @@ export interface MapaEventos {
   aviso: [string];
   /** Mande este evento às janelas pelo /ws (voz: `audio`, `falaSistema`, `pararAudio`, `estado`). */
   janelas: [EventoServidor];
-  /** Mensagem JSON que chegou de uma janela pelo /ws (`parar`, `fimFala`). */
+  /** Mensagem JSON que chegou de uma janela pelo /ws (`parar`, `fimFala`, `ativar`, `mudo`, `erroMic`). */
   daJanela: [MensagemJanela];
+  /** Quadro binário do microfone que chegou de uma janela (PCM 16 bits, mono, 16 kHz). */
+  audioJanela: [Buffer];
   /** Uma janela abriu o /ws (para mandar o estado atual e a saudação ao abrir). */
   janelaConectou: [];
 }

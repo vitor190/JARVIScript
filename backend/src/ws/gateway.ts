@@ -6,7 +6,7 @@ import { HttpAdapterHost } from '@nestjs/core';
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
-import type { WebSocket } from 'ws';
+import type { RawData, WebSocket } from 'ws';
 import type { EventoServidor, FonteResposta, MensagemJanela } from '../../../shared/tipos.js';
 import { EventosJarvis } from '../eventos.js';
 import type { AvisoLembrete } from '../eventos.js';
@@ -19,7 +19,8 @@ export const CAMINHO_WS = '/ws';
 
 @Injectable()
 export class GatewayWs implements OnApplicationBootstrap, OnModuleDestroy {
-  private readonly wss = new WebSocketServer({ noServer: true });
+  /** Quadros da janela são pequenos (100 ms de áudio, JSON curto): 1 MiB já sobra. */
+  private readonly wss = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024 });
   private servidor: Server | null = null;
   private readonly avisarTarefas = () => this.enviar({ tipo: 'tarefas' });
   private readonly avisarConfig = () => this.enviar({ tipo: 'config' });
@@ -84,9 +85,9 @@ export class GatewayWs implements OnApplicationBootstrap, OnModuleDestroy {
     if (origem !== undefined && !this.origens.includes(origem)) return recusar(socket, 403, 'Forbidden');
     this.wss.handleUpgrade(pedido, socket, cabeca, (cliente: WebSocket) => {
       cliente.on('error', () => cliente.terminate());
-      // Quadros binários (microfone) chegam na Tarefa 08; por ora só as mensagens JSON da voz.
       cliente.on('message', (dados, binario) => {
-        if (binario) return;
+        // Quadros binários: áudio do microfone, só na memória (nunca gravado).
+        if (binario) return void this.eventos.emit('audioJanela', paraBuffer(dados));
         const mensagem = lerMensagemJanela(String(dados));
         if (mensagem) this.eventos.emit('daJanela', mensagem);
       });
@@ -104,10 +105,20 @@ export function lerMensagemJanela(texto: string): MensagemJanela | null {
     return null;
   }
   if (typeof dados !== 'object' || dados === null) return null;
-  const { tipo, fala } = dados as { tipo?: unknown; fala?: unknown };
-  if (tipo === 'parar') return { tipo };
+  const { tipo, fala, valor, texto: textoErro } = dados as { tipo?: unknown; fala?: unknown; valor?: unknown; texto?: unknown };
+  if (tipo === 'parar' || tipo === 'ativar') return { tipo };
   if (tipo === 'fimFala' && typeof fala === 'number' && Number.isInteger(fala)) return { tipo, fala };
+  if (tipo === 'mudo' && typeof valor === 'boolean') return { tipo, valor };
+  if (tipo === 'erroMic' && typeof textoErro === 'string' && textoErro.trim() !== '') {
+    return { tipo, texto: textoErro.trim().slice(0, 300) };
+  }
   return null;
+}
+
+function paraBuffer(dados: RawData): Buffer {
+  if (Buffer.isBuffer(dados)) return dados;
+  if (Array.isArray(dados)) return Buffer.concat(dados);
+  return Buffer.from(dados);
 }
 
 /** O aviso numa linha só, para a tela: "Lembrete: Dentista · Hoje às 15:00". */
