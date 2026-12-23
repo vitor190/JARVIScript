@@ -112,7 +112,7 @@ h2 {
 .painel {
   height: 100%;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
 }
 
 .topo {
@@ -559,4 +559,99 @@ h2 {
     animation: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Pedido escrito e resposta sob o topo */
+.form-pedido {
+  flex: 1;
+  display: flex;
+  min-width: 80px;
+}
+.pedido:focus-visible {
+  border-color: var(--latao);
+}
+.balao {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 8px 8px 16px;
+  border-bottom: 1px solid var(--linhas);
+  background: var(--superficie);
+}
+.balao .autor {
+  color: var(--latao);
+  font-weight: 600;
+}
+.balao-erro .texto-balao {
+  color: var(--coral);
+}
+.texto-balao {
+  flex: 1;
+}
+
+/* Conversa */
+.conversa {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 12px 20px 0;
+}
+.cabeca-conversa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+}
+.mensagens {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.mensagem {
+  max-width: 80%;
+}
+.mensagem-usuario {
+  align-self: flex-end;
+  text-align: right;
+}
+.cabeca-mensagem {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  color: var(--texto-secundario);
+  font-size: 0.85rem;
+}
+.mensagem-usuario .cabeca-mensagem {
+  justify-content: flex-end;
+}
+.mensagem-jarvis .autor {
+  color: var(--latao);
+  font-weight: 600;
+}
+.cabeca-mensagem time {
+  font-variant-numeric: tabular-nums;
+}
+.fonte {
+  padding: 0 6px;
+  border: 1px solid var(--linhas);
+  border-radius: 999px;
+}
+.texto-mensagem {
+  margin: 2px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--raio);
+  background: var(--superficie);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.mensagem-usuario .texto-mensagem {
+  border: 1px solid var(--linhas);
+  background: transparent;
 }

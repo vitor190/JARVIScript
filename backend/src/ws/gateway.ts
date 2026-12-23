@@ -7,7 +7,7 @@ import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
 import type { WebSocket } from 'ws';
-import type { EventoServidor } from '../../../shared/tipos.js';
+import type { EventoServidor, FonteResposta } from '../../../shared/tipos.js';
 import { EventosJarvis } from '../eventos.js';
 import type { AvisoLembrete } from '../eventos.js';
 import { TOKEN_JARVIS, tokenConfere } from '../seguranca/token.js';
@@ -25,6 +25,8 @@ export class GatewayWs implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly avisarConfig = () => this.enviar({ tipo: 'config' });
   private readonly avisarLembrete = (aviso: AvisoLembrete) =>
     this.enviar({ tipo: 'aviso', texto: textoDoAviso(aviso) });
+  private readonly avisarResposta = ({ texto, fonte }: { texto: string; fonte: FonteResposta }) =>
+    this.enviar({ tipo: 'resposta', texto, fonte });
   private readonly aoPedirUpgrade = (pedido: IncomingMessage, socket: Duplex, cabeca: Buffer) =>
     this.upgrade(pedido, socket, cabeca);
 
@@ -41,6 +43,7 @@ export class GatewayWs implements OnApplicationBootstrap, OnModuleDestroy {
     this.eventos.on('tarefas', this.avisarTarefas);
     this.eventos.on('config', this.avisarConfig);
     this.eventos.on('lembrete', this.avisarLembrete);
+    this.eventos.on('resposta', this.avisarResposta);
   }
 
   onModuleDestroy(): void {
@@ -48,6 +51,7 @@ export class GatewayWs implements OnApplicationBootstrap, OnModuleDestroy {
     this.eventos.off('tarefas', this.avisarTarefas);
     this.eventos.off('config', this.avisarConfig);
     this.eventos.off('lembrete', this.avisarLembrete);
+    this.eventos.off('resposta', this.avisarResposta);
     for (const cliente of this.wss.clients) cliente.terminate();
     this.wss.close();
   }

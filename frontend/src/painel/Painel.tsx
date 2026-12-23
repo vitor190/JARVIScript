@@ -1,8 +1,11 @@
 // Moldura do painel (seção 6): topo com pedido e falar, abas Agenda, Conversa e Ajustes.
 import { useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { FormEvent, KeyboardEvent } from 'react';
+import type { RespostaConversa } from '../../../shared/tipos';
+import { chamarApi, textoDoErro } from '../api';
 import { ouvirConexao } from '../ws';
 import { Agenda } from './Agenda/Agenda';
+import { Conversa } from './Conversa';
 
 type Aba = 'agenda' | 'conversa' | 'ajustes';
 
@@ -16,6 +19,29 @@ export function Painel() {
   const [aba, setAba] = useState<Aba>('agenda');
   const [conectado, setConectado] = useState(false);
   const botoes = useRef(new Map<Aba, HTMLButtonElement>());
+  const [pedido, setPedido] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  /** Última resposta, mostrada sob o topo fora da aba Conversa. */
+  const [resposta, setResposta] = useState<{ texto: string; erro: boolean } | null>(null);
+  /** Muda a cada pedido enviado, para a aba Conversa recarregar. */
+  const [versaoConversa, setVersaoConversa] = useState(0);
+
+  const enviar = (e: FormEvent) => {
+    e.preventDefault();
+    const texto = pedido.trim();
+    if (!texto || enviando) return;
+    setEnviando(true);
+    chamarApi<RespostaConversa>('/conversa', 'POST', { texto })
+      .then((r) => {
+        setPedido('');
+        setResposta({ texto: r.resposta.texto, erro: false });
+      })
+      .catch((erro: unknown) => setResposta({ texto: `Não consegui enviar o pedido: ${textoDoErro(erro)}`, erro: true }))
+      .finally(() => {
+        setEnviando(false);
+        setVersaoConversa((v) => v + 1);
+      });
+  };
 
   useEffect(() => ouvirConexao(setConectado), []);
 
@@ -41,14 +67,22 @@ export function Painel() {
         <span className={`estado ${conectado ? '' : 'estado-fora'}`} role="status">
           <span aria-hidden="true">○</span> {conectado ? 'conectado, sem voz por enquanto' : 'reconectando…'}
         </span>
-        <input
-          className="pedido"
-          type="text"
-          placeholder="Escreva um pedido…"
-          aria-label="Escreva um pedido (chega numa próxima versão)"
-          title="Os pedidos escritos chegam numa próxima versão. Por enquanto, use a Agenda."
-          disabled
-        />
+        <form className="form-pedido" onSubmit={enviar} aria-label="Pedido ao Jarvis">
+          <input
+            className="pedido"
+            type="text"
+            placeholder="Escreva um pedido…"
+            aria-label="Escreva um pedido ao Jarvis e tecle Enter"
+            title='Ex.: "me lembra de beber água às 16h", "o que tenho hoje?". Enter envia.'
+            maxLength={500}
+            value={pedido}
+            onChange={(e) => setPedido(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setPedido('');
+            }}
+            aria-busy={enviando}
+          />
+        </form>
         <button type="button" className="botao" disabled title="A voz chega numa próxima versão.">
           falar
         </button>
@@ -61,6 +95,18 @@ export function Painel() {
           Sair
         </button>
       </header>
+
+      <div className="resposta-topo" aria-live="polite">
+        {resposta && aba !== 'conversa' && (
+          <div className={`balao ${resposta.erro ? 'balao-erro' : ''}`}>
+            <span className="autor">Jarvis</span>
+            <span className="texto-balao">{resposta.texto}</span>
+            <button type="button" className="botao-icone" aria-label="Fechar resposta" onClick={() => setResposta(null)}>
+              ×
+            </button>
+          </div>
+        )}
+      </div>
 
       <nav className="abas" role="tablist" aria-label="Seções do painel" onKeyDown={teclaNasAbas}>
         {ABAS.map((a) => (
@@ -85,11 +131,7 @@ export function Painel() {
 
       <main className="conteudo" role="tabpanel" id={`painel-${aba}`} aria-labelledby={`aba-${aba}`}>
         {aba === 'agenda' && <Agenda />}
-        {aba === 'conversa' && (
-          <p className="vazio-aba">
-            Aqui vai aparecer a conversa com o Jarvis. Ela chega numa próxima versão; por enquanto, use a Agenda.
-          </p>
-        )}
+        {aba === 'conversa' && <Conversa versao={versaoConversa} />}
         {aba === 'ajustes' && (
           <p className="vazio-aba">Os ajustes (voz, IA, atalho) chegam numa próxima versão.</p>
         )}

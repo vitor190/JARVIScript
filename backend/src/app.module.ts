@@ -3,6 +3,7 @@ import type { DynamicModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import type { Banco } from './banco/banco.js';
 import { ConfigModule } from './config/config.module.js';
+import { ConversaModule } from './conversa/conversa.module.js';
 import type { EventosJarvis } from './eventos.js';
 import { FiltroErros } from './filtro-erros.js';
 import { NucleoModule } from './nucleo.module.js';
@@ -28,7 +29,7 @@ export class AppModule {
   static com({ token, origens, banco, relogio, eventos }: DependenciasApp): DynamicModule {
     return {
       module: AppModule,
-      imports: [NucleoModule.com(banco, relogio, eventos), SaudeModule, TarefasModule, ConfigModule, LembretesModule],
+      imports: [NucleoModule.com(banco, relogio, eventos), SaudeModule, TarefasModule, ConfigModule, LembretesModule, ConversaModule],
       providers: [
         { provide: TOKEN_JARVIS, useValue: token },
         { provide: ORIGENS_JARVIS, useValue: origens },

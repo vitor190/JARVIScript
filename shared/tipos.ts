@@ -65,5 +65,56 @@ export interface RespostaConfig extends Ajustes {
   usoIa: { hoje: number; limite: number };
 }
 
-/** Eventos que o backend manda pelo WebSocket /ws (seção 5.3). Nesta fase: recarregar dados e mostrar aviso. */
-export type EventoServidor = { tipo: 'tarefas' } | { tipo: 'config' } | { tipo: 'aviso'; texto: string };
+/** De onde veio a resposta do Jarvis (seção 5.3). */
+export type FonteResposta = 'ia' | 'local' | 'sistema';
+
+/** Eventos que o backend manda pelo WebSocket /ws (seção 5.3). Nesta fase: recarregar dados, aviso e resposta. */
+export type EventoServidor =
+  | { tipo: 'tarefas' }
+  | { tipo: 'config' }
+  | { tipo: 'aviso'; texto: string }
+  | { tipo: 'resposta'; texto: string; fonte: FonteResposta };
+
+/** Tipos de ação no formato da IA (seção 5.5). */
+export type TipoAcao = 'criar' | 'atualizar' | 'concluir' | 'reabrir' | 'excluir' | 'adiar' | 'desfazer';
+
+/**
+ * Uma ação pedida pela IA ou pelo interpretador local (seção 5.5).
+ * `null` = não mencionado; `""` em data ou hora = apagar.
+ */
+export interface Acao {
+  tipo: TipoAcao;
+  id: number | null;
+  titulo: string | null;
+  descricao: string | null;
+  data: string | null;
+  hora: string | null;
+  prioridade: Prioridade | null;
+  repeticao: Repeticao | null;
+  lembreteMin: number | null;
+  /** Só em `adiar`. */
+  minutos: number | null;
+}
+
+/** Resposta da IA ou do interpretador local: o que dizer e o que fazer. */
+export interface RespostaJarvis {
+  fala: string;
+  acoes: Acao[];
+}
+
+/** Uma linha da tabela `mensagens` (histórico da conversa). */
+export interface Mensagem {
+  id: number;
+  autor: 'usuario' | 'jarvis';
+  texto: string;
+  /** Só nas mensagens do Jarvis. */
+  fonte: FonteResposta | null;
+  /** AAAA-MM-DDTHH:MM:SS, hora local. */
+  em: string;
+}
+
+/** Resposta de POST /api/conversa. */
+export interface RespostaConversa {
+  pedido: Mensagem;
+  resposta: Mensagem;
+}
