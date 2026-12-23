@@ -84,6 +84,20 @@ O anel manda o áudio do microfone ao backend, que corta os trechos de fala, tra
 entende o pedido (IA ou local), mexe nas tarefas e devolve a resposta, que é falada pelo anel. Uma máquina de
 estados (dormindo, ouvindo, pensando, falando, mudo) cuida da conversa. Os lembretes são conferidos a cada 5 s.
 
+### "Servidor", "HTTP", "127.0.0.1": isso é tudo local?
+
+Sim. O Jarvis é um programa só, que por dentro roda em pedaços separados: a **tela** (React) e o **backend**
+(NestJS, que guarda as tarefas e cuida da voz). Separar assim impede que a tela trave enquanto ele reconhece ou
+gera voz. Para os pedaços conversarem, eles usam HTTP, a mesma "língua" dos sites, mas **dentro do seu computador**:
+
+- `127.0.0.1` quer dizer "este computador". Nenhum outro aparelho, nem da sua rede, consegue acessar.
+- A porta muda a cada abertura e é escolhida sozinha; você nunca precisa digitar endereço nenhum.
+- A cada abertura o Jarvis cria uma senha (token). Sem ela, até um site aberto no seu navegador é recusado.
+- O backend não roda sozinho nem a tela abre no navegador: os dois só funcionam juntos, dentro do app. Por isso
+  existe **um comando só** (`npm run dev`) que sobe tudo.
+
+O único acesso à internet é o da IA opcional (OpenRouter), e só com texto.
+
 ## Desenvolver
 
 Precisa de Node 22.13 ou mais novo e Git. Tudo é grátis.
@@ -107,6 +121,26 @@ Pastas: `electron/` (processo principal e preload), `backend/` (NestJS, banco, v
 `frontend/` (React/Vite), `shared/` (tipos, datas e interpretador local usados pelos dois lados),
 `scripts/`, `icones/`, `build/instalador.nsh` (desinstalador). A especificação completa está em
 `JARVIS-SPEC.md` e o andamento em `specs/PROGRESSO.md`.
+
+## O que ainda falta você testar
+
+Tudo foi testado automaticamente (275 testes) e no app de verdade, mas algumas coisas só uma pessoa confere:
+ouvir a voz, falar no microfone, reiniciar o Windows. Cada tarefa tem um roteiro no fim do arquivo
+`specs/tarefas/NN-*.md`. O essencial, em ordem:
+
+1. **Instalar** o `.exe` e abrir (tarefa 12). Conferir que as telas do instalador estão em português.
+2. **Boas-vindas**: liberar o microfone, pular ou colar a chave, ouvir a voz (tarefa 11).
+3. **Voz**: o Jarvis fala a saudação e as respostas de forma clara (tarefa 07).
+4. **Microfone**: dizer 10 vezes "Jarvis, que horas são?" e ver quantas ele entende (tarefa 08).
+5. **Conversa**: "Jarvis, me lembra de ligar pro dentista amanhã às três da tarde" cria a tarefa (tarefa 09).
+   O reconhecedor pode errar palavras pequenas ("pro" virou "por" num teste).
+6. **Lembrete**: criar um para daqui a 2 minutos, fechar o painel e esperar a notificação com o nome
+   "Jarvis Script" (tarefa 04).
+7. **IA** (opcional): criar a chave grátis e pedir "reorganiza meu dia, estou cansado" (tarefa 06).
+8. **Sem internet**: desligar o Wi-Fi e repetir um pedido; ele deve responder pelo interpretador local.
+9. **Reiniciar o Windows**: o anel deve voltar sozinho, só com o widget e a bandeja (tarefa 10).
+
+Se algo falhar, anote a frase dita e o que apareceu na tela: isso basta para corrigir.
 
 ## Licenças
 
