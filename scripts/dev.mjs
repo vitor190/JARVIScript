@@ -39,7 +39,9 @@ function observarTs(projeto) {
   });
 }
 
-rodarAteFim('node scripts/baixar-modelos.mjs');
+// Sem internet o download falha, mas o app abre do mesmo jeito (a tela fala com a voz do Windows).
+const modelos = spawnSync('node scripts/baixar-modelos.mjs', { shell: true, stdio: 'inherit' });
+if (modelos.status !== 0) console.warn('[dev] Modelos de voz incompletos: abrindo mesmo assim.');
 rodarAteFim('node scripts/limpar.mjs dist/backend dist/shared dist/electron');
 
 const vite = await createServer({ configFile: 'vite.config.ts' });

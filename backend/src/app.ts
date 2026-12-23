@@ -23,6 +23,8 @@ export interface OpcoesApp {
   eventos?: EventosJarvis;
   /** Cliente da OpenRouter; nos testes, endereço de um servidor simulado e limite de tempo curto. */
   ia?: Partial<OpcoesIa>;
+  /** Pasta dos modelos de voz (modelos/). Sem ela (padrão nos testes), a janela fala com a voz do Windows. */
+  pastaModelos?: string | null;
 }
 
 /** Cria o app Nest (ainda sem escutar porta). O banco fecha junto com `app.close()`. */
@@ -33,11 +35,12 @@ export async function criarApp({
   relogio = relogioDoSistema,
   eventos = new EventosJarvis(),
   ia,
+  pastaModelos = null,
 }: OpcoesApp): Promise<INestApplication> {
   const banco = new Banco(arquivoBanco);
   let app: INestApplication;
   try {
-    app = await NestFactory.create(AppModule.com({ token, origens, banco, relogio, eventos, opcoesIa: { ...OPCOES_IA_PADRAO, ...ia } }), {
+    app = await NestFactory.create(AppModule.com({ token, origens, banco, relogio, eventos, opcoesIa: { ...OPCOES_IA_PADRAO, ...ia }, pastaModelos }), {
       logger: ['error', 'warn'],
     });
   } catch (erro) {

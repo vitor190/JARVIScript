@@ -1,7 +1,8 @@
 // Moldura do painel (seção 6): topo com pedido e falar, abas Agenda, Conversa e Ajustes.
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
-import type { RespostaConversa } from '../../../shared/tipos';
+import type { EstadoJarvis, RespostaConversa } from '../../../shared/tipos';
+import { ouvirTocando, pararFala } from '../audio/tocador';
 import { chamarApi, textoDoErro } from '../api';
 import { ouvirConexao, ouvirEvento } from '../ws';
 import { Agenda, ehAvisoSemIa } from './Agenda/Agenda';
@@ -16,9 +17,19 @@ const ABAS: { id: Aba; nome: string }[] = [
   { id: 'ajustes', nome: 'Ajustes' },
 ];
 
+/** Texto do estado no topo. Ouvir pelo microfone chega na Tarefa 08. */
+function textoEstado(conectado: boolean, estado: { estado: EstadoJarvis; detalhe: string } | null): string {
+  if (!conectado) return 'reconectando…';
+  if (!estado) return 'conectado';
+  if (estado.estado === 'falando') return 'falando…';
+  return estado.detalhe;
+}
+
 export function Painel() {
   const [aba, setAba] = useState<Aba>('agenda');
   const [conectado, setConectado] = useState(false);
+  const [estado, setEstado] = useState<{ estado: EstadoJarvis; detalhe: string } | null>(null);
+  const [tocando, setTocando] = useState(false);
   const botoes = useRef(new Map<Aba, HTMLButtonElement>());
   const [pedido, setPedido] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -48,6 +59,9 @@ export function Painel() {
   };
 
   useEffect(() => ouvirConexao(setConectado), []);
+  useEffect(() => ouvirEvento('estado', (e) => setEstado({ estado: e.estado, detalhe: e.detalhe })), []);
+  useEffect(() => ouvirTocando(setTocando), []);
+  const falando = tocando || estado?.estado === 'falando';
   useEffect(
     () =>
       ouvirEvento('aviso', (e) => {
@@ -76,7 +90,7 @@ export function Painel() {
       <header className="topo">
         <span className="marca">Jarvis</span>
         <span className={`estado ${conectado ? '' : 'estado-fora'}`} role="status">
-          <span aria-hidden="true">○</span> {conectado ? 'conectado, sem voz por enquanto' : 'reconectando…'}
+          <span aria-hidden="true">{falando ? '●' : '○'}</span> {textoEstado(conectado, estado)}
         </span>
         <form className="form-pedido" onSubmit={enviar} aria-label="Pedido ao Jarvis">
           <input
@@ -94,9 +108,15 @@ export function Painel() {
             aria-busy={enviando}
           />
         </form>
-        <button type="button" className="botao" disabled title="A voz chega numa próxima versão.">
-          falar
-        </button>
+        {falando ? (
+          <button type="button" className="botao" title="Para a fala do Jarvis na hora." onClick={pararFala}>
+            parar
+          </button>
+        ) : (
+          <button type="button" className="botao" disabled title="Ouvir pelo microfone chega numa próxima versão.">
+            falar
+          </button>
+        )}
         <button
           type="button"
           className="botao"

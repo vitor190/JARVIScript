@@ -15,6 +15,8 @@ interface MensagemIniciar {
   origens: string[];
   /** app.getPath('userData'): onde fica o banco. */
   pastaDados: string;
+  /** Pasta dos modelos de voz (no dev, modelos/ do projeto). */
+  pastaModelos?: string;
 }
 
 /** O usuário clicou em "Adiar 10 min" na notificação. */
@@ -69,6 +71,7 @@ portaPai.on('message', async ({ data }) => {
       origens: msg.origens,
       arquivoBanco: path.join(msg.pastaDados, ARQUIVO_BANCO),
       eventos,
+      pastaModelos: typeof msg.pastaModelos === 'string' ? msg.pastaModelos : null,
     });
     appIniciado = app;
     if (chavePendente) app.get(ChaveIa).definir(chavePendente);

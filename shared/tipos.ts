@@ -74,12 +74,24 @@ export interface ResultadoTesteChave {
 /** De onde veio a resposta do Jarvis (seção 5.3). */
 export type FonteResposta = 'ia' | 'local' | 'sistema';
 
-/** Eventos que o backend manda pelo WebSocket /ws (seção 5.3). Nesta fase: recarregar dados, aviso e resposta. */
+/** Estados da conversa (seção 5.4). */
+export type EstadoJarvis = 'carregando' | 'dormindo' | 'ouvindo' | 'pensando' | 'falando' | 'mudo';
+
+/** Eventos que o backend manda pelo WebSocket /ws (seção 5.3). */
 export type EventoServidor =
   | { tipo: 'tarefas' }
   | { tipo: 'config' }
   | { tipo: 'aviso'; texto: string }
-  | { tipo: 'resposta'; texto: string; fonte: FonteResposta };
+  | { tipo: 'resposta'; texto: string; fonte: FonteResposta }
+  | { tipo: 'estado'; estado: EstadoJarvis; detalhe: string }
+  /** Uma frase da fala `fala`, em WAV (base64). `ultimo` marca a última frase dessa fala. */
+  | { tipo: 'audio'; fala: number; wav: string; ultimo: boolean }
+  /** Sem a voz própria: a janela fala o texto com `speechSynthesis`, na velocidade dos ajustes. */
+  | { tipo: 'falaSistema'; fala: number; texto: string; velocidade: number }
+  | { tipo: 'pararAudio' };
+
+/** Mensagens JSON da janela para o backend pelo /ws (seção 5.3). As do microfone chegam na Tarefa 08. */
+export type MensagemJanela = { tipo: 'parar' } | { tipo: 'fimFala'; fala: number };
 
 /** Tipos de ação no formato da IA (seção 5.5). */
 export type TipoAcao = 'criar' | 'atualizar' | 'concluir' | 'reabrir' | 'excluir' | 'adiar' | 'desfazer';

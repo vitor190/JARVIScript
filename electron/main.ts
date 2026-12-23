@@ -189,8 +189,14 @@ function iniciarBackend(token: string, origemTela: string): Promise<number> {
       token,
       origens: [origemTela],
       pastaDados: app.getPath('userData'),
+      pastaModelos: pastaModelos(),
     });
   });
+}
+
+/** Modelos de voz: no dev, modelos/ do projeto; instalado, junto dos recursos do app (Tarefa 12). */
+function pastaModelos(): string {
+  return app.isPackaged ? path.join(process.resourcesPath, 'modelos') : path.join(app.getAppPath(), 'modelos');
 }
 
 /** Serve a tela empacotada em app://jarvis/, com CSP que só libera o backend local. */
@@ -234,6 +240,8 @@ function abrirPainel(): void {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      // A voz do Jarvis toca sem precisar de um clique antes (saudação ao abrir, lembretes).
+      autoplayPolicy: 'no-user-gesture-required',
     },
   });
 

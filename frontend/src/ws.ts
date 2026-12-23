@@ -1,5 +1,5 @@
 // Cliente do WebSocket /ws: uma conexão para a tela toda, com reconexão simples.
-import type { EventoServidor } from '../../shared/tipos';
+import type { EventoServidor, MensagemJanela } from '../../shared/tipos';
 import { obterConexao } from './api';
 
 type TipoEvento = EventoServidor['tipo'];
@@ -12,6 +12,7 @@ const ouvintes = new Map<TipoEvento, Set<OuvinteEvento>>();
 const ouvintesConexao = new Set<OuvinteConexao>();
 let iniciado = false;
 let conectado = false;
+let socketAtual: WebSocket | null = null;
 
 function mudarConexao(valor: boolean): void {
   if (conectado === valor) return;
@@ -29,6 +30,7 @@ async function conectar(): Promise<void> {
     setTimeout(() => void conectar(), ESPERA_RECONEXAO_MS);
     return;
   }
+  socketAtual = socket;
   socket.onopen = () => mudarConexao(true);
   socket.onmessage = (mensagem) => {
     let evento: EventoServidor;
@@ -40,6 +42,7 @@ async function conectar(): Promise<void> {
     for (const ouvinte of ouvintes.get(evento.tipo) ?? []) ouvinte(evento);
   };
   socket.onclose = () => {
+    if (socketAtual === socket) socketAtual = null;
     mudarConexao(false);
     setTimeout(() => void conectar(), ESPERA_RECONEXAO_MS);
   };
@@ -62,6 +65,11 @@ export function ouvirEvento<T extends TipoEvento>(
   const generico = ouvinte as OuvinteEvento;
   lista.add(generico);
   return () => lista.delete(generico);
+}
+
+/** Manda uma mensagem ao backend (ex.: `parar`, `fimFala`). Sem conexão, ela se perde. */
+export function enviarMensagem(mensagem: MensagemJanela): void {
+  if (socketAtual?.readyState === WebSocket.OPEN) socketAtual.send(JSON.stringify(mensagem));
 }
 
 /** Avisa quando a conexão abre (true) ou cai (false). Chama logo com o valor atual. */

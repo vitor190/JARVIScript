@@ -47,12 +47,32 @@ O `tar` do Windows nem sempre abre `.bz2`: extraia em Node, com `unbzip2-stream`
 7. Conferir que a tela não trava (síntese fora da thread da tela, já que roda no backend).
 
 ## Pronto quando
-- [ ] `npm run modelos` baixa, confere SHA-256 e extrai, mostrando progresso; rodar de novo não baixa outra vez
-- [ ] testes de "texto para a voz" passam (15:30, 9h, 00:00, 25/12, marcação, emojis, divisão em frases)
-- [ ] respostas são faladas; a primeira frase começa antes das seguintes ficarem prontas
-- [ ] lembretes são falados
-- [ ] `parar` corta na hora
-- [ ] sem a voz própria, a janela fala com `speechSynthesis`
-- [ ] a tela não trava durante a síntese
-- [ ] sem conseguir ouvir o som: roteiro escrito para o Vitor conferir
-- [ ] `npm run tipos` e `npm run teste` passam
+- [x] `npm run modelos` baixa, confere SHA-256 e extrai, mostrando progresso; rodar de novo não baixa outra vez
+- [x] testes de "texto para a voz" passam (15:30, 9h, 00:00, 25/12, marcação, emojis, divisão em frases)
+- [x] respostas são faladas; a primeira frase começa antes das seguintes ficarem prontas
+- [x] lembretes são falados
+- [x] `parar` corta na hora
+- [x] sem a voz própria, a janela fala com `speechSynthesis`
+- [x] a tela não trava durante a síntese
+- [x] sem conseguir ouvir o som: roteiro escrito para o Vitor conferir
+- [x] `npm run tipos` e `npm run teste` passam
+
+## Como foi conferido (2026-12-23)
+- `npm run modelos`: baixou os 3 modelos (0,6 + 101,6 + 64,1 MB), SHA-256 conferido, extração com progresso em porcentagem, arquivos achados pelo nome em `modelos/vad`, `modelos/ouvir` e `modelos/falar`. Rodar de novo: "já está pronto" para os três, em 1 s.
+- App construído aberto com pasta de dados separada, espiando a tela pelo DevTools:
+  - Saudação ao abrir: duas frases em WAV; a primeira começou a tocar (2,9 s após abrir, com a voz carregando) antes de a segunda chegar.
+  - Pedido "anota reunião com o time hoje às 15:30": o áudio chegou 0,34 s depois da resposta e tocou 3,5 s. A janela avisou `fimFala` e o estado voltou a "pronto". O aviso "Respondi sem IA" apareceu na tela e não foi falado.
+  - Lembrete criado para o minuto seguinte: falado ("Lembrete, senhor: Beber água. Hoje às 5 e 16.") junto com a notificação.
+  - "parar" no meio de uma fala de duas frases: o som parou no mesmo milissegundo do clique; a segunda frase nunca tocou; o backend mandou `pararAudio`.
+  - Maior intervalo entre quadros da tela durante a síntese: 22 ms (não trava; a síntese roda no backend com `generateAsync`). No teste automático, o processo do backend seguiu respondendo durante a síntese.
+  - Sem `modelos/falar` (pasta renomeada só para o teste): estado "pronto, com a voz do Windows", a saudação saiu por `speechSynthesis` com a voz "Microsoft Daniel - Portuguese (Brazil)", e "parar" cancelou a fala do Windows na hora.
+- Não deu para ouvir o som daqui: o que foi conferido é o áudio gerado (WAV válido, duração, amostras com som) e o caminho até tocar. O roteiro abaixo é para o Vitor.
+
+## Roteiro de escuta para o Vitor
+1. Rode `npm run dev` (na primeira vez ele baixa cerca de 175 MB de modelos; depois, não baixa de novo).
+2. Ao abrir, em uns 3 segundos, você deve ouvir uma voz masculina brasileira: "Bom dia/Boa tarde/Boa noite, senhor. Estou à disposição." O topo mostra "● falando…" e o botão "parar".
+3. Digite "anota dentista amanhã às 15:30" e tecle Enter. Ele deve dizer "Anotado, senhor: dentista, amanhã às 15 e 30." (fala "15 e 30", não "15 dois pontos 30").
+4. Digite "o que tenho para a semana?" e, enquanto ele fala, clique em "parar": a voz precisa calar na hora.
+5. Digite "me lembra de beber água às HH:MM" com o minuto seguinte. Quando der a hora, além da notificação, ele fala "Lembrete, senhor: Beber água. Hoje às …".
+6. Confira se a voz não está picotada, cortada no começo ou muito rápida/lenta, e se a tela continua respondendo enquanto ele fala (role o calendário, troque de aba).
+7. (Opcional) Para ouvir a reserva: feche o app pelo "Sair", renomeie `modelos/falar` para `modelos/falar-x`, abra de novo: o topo mostra "pronto, com a voz do Windows" e a saudação sai com a voz do Windows. Depois volte o nome para `modelos/falar`.

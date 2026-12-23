@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import type { FonteResposta, Tarefa } from '../../shared/tipos.js';
+import type { EventoServidor, FonteResposta, MensagemJanela, Tarefa } from '../../shared/tipos.js';
 
 /** Lembretes que acabaram de vencer, já marcados com `lembradoEm`. */
 export interface AvisoLembrete {
@@ -23,6 +23,12 @@ export interface MapaEventos {
   lembrete: [AvisoLembrete];
   resposta: [{ texto: string; fonte: FonteResposta }];
   aviso: [string];
+  /** Mande este evento às janelas pelo /ws (voz: `audio`, `falaSistema`, `pararAudio`, `estado`). */
+  janelas: [EventoServidor];
+  /** Mensagem JSON que chegou de uma janela pelo /ws (`parar`, `fimFala`). */
+  daJanela: [MensagemJanela];
+  /** Uma janela abriu o /ws (para mandar o estado atual e a saudação ao abrir). */
+  janelaConectou: [];
 }
 
 export class EventosJarvis extends EventEmitter<MapaEventos> {}

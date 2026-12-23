@@ -14,6 +14,7 @@ import { LembretesModule } from './lembretes/lembretes.module.js';
 import { GuardaToken } from './seguranca/guarda-token.js';
 import { TOKEN_JARVIS } from './seguranca/token.js';
 import { TarefasModule } from './tarefas/tarefas.module.js';
+import { VozModule } from './voz/voz.module.js';
 import { GatewayWs, ORIGENS_JARVIS } from './ws/gateway.js';
 
 export interface DependenciasApp {
@@ -23,15 +24,26 @@ export interface DependenciasApp {
   relogio: Relogio;
   eventos: EventosJarvis;
   opcoesIa: OpcoesIa;
+  /** Pasta dos modelos de voz; null = sem voz própria (a janela usa a voz do Windows). */
+  pastaModelos: string | null;
 }
 
 @Module({})
 export class AppModule {
   /** Monta o módulo raiz com o token desta abertura, as origens da tela, o banco e o relógio. */
-  static com({ token, origens, banco, relogio, eventos, opcoesIa }: DependenciasApp): DynamicModule {
+  static com({ token, origens, banco, relogio, eventos, opcoesIa, pastaModelos }: DependenciasApp): DynamicModule {
     return {
       module: AppModule,
-      imports: [NucleoModule.com(banco, relogio, eventos, opcoesIa), SaudeModule, TarefasModule, ConfigModule, LembretesModule, ConversaModule],
+      imports: [
+        NucleoModule.com(banco, relogio, eventos, opcoesIa, pastaModelos),
+        SaudeModule,
+        TarefasModule,
+        ConfigModule,
+        // Antes dos lembretes: a voz já escuta os perdidos avisados na abertura.
+        VozModule,
+        LembretesModule,
+        ConversaModule,
+      ],
       providers: [
         { provide: TOKEN_JARVIS, useValue: token },
         { provide: ORIGENS_JARVIS, useValue: origens },
