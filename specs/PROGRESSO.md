@@ -1,0 +1,19 @@
+# Progresso
+
+Situação: a fazer, em andamento ou pronta. Data no formato AAAA-MM-DD.
+
+| Tarefa | Situação | Data | Observação |
+|---|---|---|---|
+| 00 Preparar o terreno | pronta | 2026-12-23 | Specs, CLAUDE.md e skill /tarefa criados |
+| 01 Esqueleto que já vira .exe | a fazer | | |
+| 02 Tarefas e banco | a fazer | | |
+| 03 Painel com calendário | a fazer | | |
+| 04 Lembretes | a fazer | | |
+| 05 Entender português sem IA | a fazer | | |
+| 06 Ligar a IA | a fazer | | |
+| 07 Jarvis fala | a fazer | | |
+| 08 Jarvis ouve | a fazer | | |
+| 09 Conversa completa | a fazer | | |
+| 10 Viver em segundo plano | a fazer | | |
+| 11 Ajustes e primeira abertura | a fazer | | |
+| 12 Instalador final | a fazer | | |
