@@ -40,7 +40,7 @@ function observarTs(projeto) {
 }
 
 rodarAteFim('node scripts/baixar-modelos.mjs');
-rodarAteFim('node scripts/limpar.mjs dist/backend dist/electron');
+rodarAteFim('node scripts/limpar.mjs dist/backend dist/shared dist/electron');
 
 const vite = await createServer({ configFile: 'vite.config.ts' });
 await vite.listen();
@@ -89,4 +89,5 @@ process.on('SIGTERM', encerrar);
 
 abrirElectron();
 watch('dist/backend/src', { recursive: true }, agendarReinicio);
+watch('dist/shared', { recursive: true }, agendarReinicio);
 watch('dist/electron', { recursive: true }, agendarReinicio);

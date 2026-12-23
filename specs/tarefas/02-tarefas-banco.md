@@ -74,17 +74,36 @@ A tabela tem também `excluidaEm` (exclusão reversível, nunca exposta). Outras
 9. Fornecer ao Vitor um exemplo de chamada (PowerShell `Invoke-RestMethod` com o token, ou botão de teste) para criar uma tarefa.
 
 ## Pronto quando
-- [ ] teste: hora sem data vira hoje (se ainda não passou) ou amanhã
-- [ ] teste: tarefa nova com hora e sem lembrete → `lembreteMin = 0`; sem hora → `null`
-- [ ] teste: lembrete em tarefa sem hora → 09:00 do dia
-- [ ] teste: antecedência já passada mas compromisso futuro → avisa na hora do compromisso
-- [ ] teste: mudar data, hora ou antecedência rearma o lembrete (`lembradoEm` limpo, `lembrarEm` recalculado)
-- [ ] teste: adiar muda só `lembrarEm`
-- [ ] teste: concluir tarefa repetida cria a próxima ocorrência pulando as passadas (diária, dias úteis, semanal, mensal)
-- [ ] teste: mensal no dia 31 cai no último dia do mês mais curto
-- [ ] teste: título de 1 a 200; 31/02 e hora inválida recusadas com mensagem clara
-- [ ] teste: excluir e desfazer recuperam a última excluída; `excluidaEm` nunca aparece na API
-- [ ] teste: `PATCH` com `null` limpa data/hora; campos não enviados ficam como estavam
-- [ ] os dados continuam lá depois de reiniciar (teste e `npm run dev` duas vezes)
-- [ ] migrações com `PRAGMA user_version`
-- [ ] `npm run tipos` e `npm run teste` passam
+- [x] teste: hora sem data vira hoje (se ainda não passou) ou amanhã
+- [x] teste: tarefa nova com hora e sem lembrete → `lembreteMin = 0`; sem hora → `null`
+- [x] teste: lembrete em tarefa sem hora → 09:00 do dia
+- [x] teste: antecedência já passada mas compromisso futuro → avisa na hora do compromisso
+- [x] teste: mudar data, hora ou antecedência rearma o lembrete (`lembradoEm` limpo, `lembrarEm` recalculado)
+- [x] teste: adiar muda só `lembrarEm`
+- [x] teste: concluir tarefa repetida cria a próxima ocorrência pulando as passadas (diária, dias úteis, semanal, mensal)
+- [x] teste: mensal no dia 31 cai no último dia do mês mais curto
+- [x] teste: título de 1 a 200; 31/02 e hora inválida recusadas com mensagem clara
+- [x] teste: excluir e desfazer recuperam a última excluída; `excluidaEm` nunca aparece na API
+- [x] teste: `PATCH` com `null` limpa data/hora; campos não enviados ficam como estavam
+- [x] os dados continuam lá depois de reiniciar (teste e `npm run dev` duas vezes)
+- [x] migrações com `PRAGMA user_version`
+- [x] `npm run tipos` e `npm run teste` passam
+
+## Observação (2026-12-23)
+- Verificado: 43 testes passam (`backend/test/datas.test.ts`, `banco.test.ts`, `tarefas.test.ts`, `config.test.ts`, `token.test.ts`), com `RelogioControlavel` fixo em qua 23/12/2026 14:00.
+- Na prática: `npm run dev`, botão "Criar tarefa de teste" clicado duas vezes, app fechado e aberto de novo: as duas tarefas continuam lá. O banco fica em `%APPDATA%\Jarvis Script\jarvis.db` com `user_version = 1`. Também abre no modo construído (`npm run construir` + `app://`).
+
+**Roteiro para o Vitor**
+1. `npm run dev`. A janela mostra "Jarvis no ar", o número de tarefas guardadas e o botão **Criar tarefa de teste**.
+2. Clique no botão: a tarefa aparece na lista.
+3. Feche a janela, rode `npm run dev` de novo: a tarefa continua lá.
+4. Para chamar a API na mão (PowerShell), o token aparece no DevTools da janela (Ctrl+Shift+I, aba Console): `await window.jarvis.obterConexao()`. Depois:
+   ```powershell
+   $endereco = 'http://127.0.0.1:PORTA'   # o "endereco" do passo anterior
+   $token = 'TOKEN'                       # o "token" do passo anterior
+   Invoke-RestMethod -Method Post -Uri "$endereco/api/tarefas" -Headers @{ 'x-jarvis-token' = $token } `
+     -ContentType 'application/json; charset=utf-8' `
+     -Body '{"titulo":"Ligar para o dentista","data":"2026-12-24","hora":"15:00"}'
+   Invoke-RestMethod -Uri "$endereco/api/tarefas" -Headers @{ 'x-jarvis-token' = $token }
+   ```
+   A resposta traz `lembreteMin: 0` e `lembrarEm: 2026-12-24T15:00`. Com `"data":"2026-02-31"` a resposta é 400 com "A data 31/02/2026 não existe no calendário." O token muda a cada abertura do app. (Este passo 4 não foi executado por mim; a mesma chamada é coberta pelos testes automáticos.)

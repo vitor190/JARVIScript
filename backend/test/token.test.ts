@@ -10,7 +10,7 @@ describe('token da API', () => {
   let base: string;
 
   before(async () => {
-    app = await criarApp({ token: TOKEN, origens: [] });
+    app = await criarApp({ token: TOKEN, origens: [], arquivoBanco: ':memory:' });
     const porta = await escutar(app);
     base = `http://127.0.0.1:${porta}`;
   });

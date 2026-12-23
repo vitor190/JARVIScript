@@ -2,6 +2,10 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
 import { AppModule } from './app.module.js';
+import { Banco } from './banco/banco.js';
+import { EventosJarvis } from './eventos.js';
+import { relogioDoSistema } from './relogio.js';
+import type { Relogio } from './relogio.js';
 import { CABECALHO_TOKEN } from './seguranca/token.js';
 
 export interface OpcoesApp {
@@ -9,13 +13,32 @@ export interface OpcoesApp {
   token: string;
   /** Origens da tela autorizadas a chamar a API (CORS). */
   origens: string[];
+  /** Caminho do arquivo SQLite (ou ':memory:'). */
+  arquivoBanco: string;
+  /** Relógio; nos testes, um RelogioControlavel. */
+  relogio?: Relogio;
+  /** Eventos internos; nos testes, para escutar "tarefas mudaram". */
+  eventos?: EventosJarvis;
 }
 
-/** Cria o app Nest (ainda sem escutar porta). */
-export async function criarApp({ token, origens }: OpcoesApp): Promise<INestApplication> {
-  const app = await NestFactory.create(AppModule.com(token), {
-    logger: ['error', 'warn'],
-  });
+/** Cria o app Nest (ainda sem escutar porta). O banco fecha junto com `app.close()`. */
+export async function criarApp({
+  token,
+  origens,
+  arquivoBanco,
+  relogio = relogioDoSistema,
+  eventos = new EventosJarvis(),
+}: OpcoesApp): Promise<INestApplication> {
+  const banco = new Banco(arquivoBanco);
+  let app: INestApplication;
+  try {
+    app = await NestFactory.create(AppModule.com({ token, banco, relogio, eventos }), {
+      logger: ['error', 'warn'],
+    });
+  } catch (erro) {
+    banco.fechar();
+    throw erro;
+  }
   app.setGlobalPrefix('api');
   app.enableCors({
     origin: origens,

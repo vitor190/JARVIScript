@@ -100,7 +100,12 @@ function iniciarBackend(token: string, origemTela: string): Promise<number> {
       falhar('O Jarvis perdeu o serviço interno e precisa ser aberto de novo.', erro);
     });
 
-    processo.postMessage({ tipo: 'iniciar', token, origens: [origemTela] });
+    processo.postMessage({
+      tipo: 'iniciar',
+      token,
+      origens: [origemTela],
+      pastaDados: app.getPath('userData'),
+    });
   });
 }
 

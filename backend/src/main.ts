@@ -1,11 +1,15 @@
 // Ponto de entrada do backend, rodando num utilityProcess do Electron.
 // Recebe o token pelo canal com o processo principal e responde com a porta.
+import path from 'node:path';
 import { criarApp, escutar } from './app.js';
+import { ARQUIVO_BANCO } from './banco/banco.js';
 
 interface MensagemIniciar {
   tipo: 'iniciar';
   token: string;
   origens: string[];
+  /** app.getPath('userData'): onde fica o banco. */
+  pastaDados: string;
 }
 
 interface PortaPai {
@@ -27,7 +31,11 @@ portaPai.on('message', async ({ data }) => {
   if (msg?.tipo !== 'iniciar' || iniciado) return;
   iniciado = true;
   try {
-    const app = await criarApp({ token: msg.token, origens: msg.origens });
+    const app = await criarApp({
+      token: msg.token,
+      origens: msg.origens,
+      arquivoBanco: path.join(msg.pastaDados, ARQUIVO_BANCO),
+    });
     const porta = await escutar(app);
     portaPai.postMessage({ tipo: 'pronto', porta });
   } catch (erro) {
