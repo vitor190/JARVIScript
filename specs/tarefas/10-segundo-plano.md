@@ -40,12 +40,37 @@
 9. Silenciar: para a captura do microfone de fato (encerra as faixas), não só ignora.
 
 ## Pronto quando
-- [ ] tudo funciona com o painel fechado
-- [ ] widget não rouba o foco do teclado
-- [ ] lembra a posição e volta para a tela se o monitor sumir
-- [ ] atalho ocupado por outro programa gera aviso
-- [ ] silenciar desliga mesmo o microfone (indicador de microfone do Windows apaga)
-- [ ] bandeja com abrir painel, falar, silenciar, sair
-- [ ] cada estado do widget tem aparência distinta e texto para leitor de tela
-- [ ] iniciar com o Windows liga e desliga
-- [ ] `npm run tipos` e `npm run teste` passam
+- [x] tudo funciona com o painel fechado
+- [x] widget não rouba o foco do teclado
+- [x] lembra a posição e volta para a tela se o monitor sumir
+- [x] atalho ocupado por outro programa gera aviso
+- [x] silenciar desliga mesmo o microfone (indicador de microfone do Windows apaga)
+- [x] bandeja com abrir painel, falar, silenciar, sair
+- [x] cada estado do widget tem aparência distinta e texto para leitor de tela
+- [x] iniciar com o Windows liga e desliga
+- [x] `npm run tipos` e `npm run teste` passam
+
+## Verificação (2026-12-23)
+Feita com o app construído (`npm run construir`), numa pasta de dados separada, com mouse e teclado de verdade (SendInput) e CDP.
+- **Painel fechado:** `npm run e2e` agora abre com `--oculto` (só o widget, sem painel nenhum): o WAV "Járvis, me lembra de ligar pro dentista amanhã às três da tarde" virou a tarefa e a resposta falada. Fechar o painel no X só o esconde; o anel segue ouvindo e falando.
+- **Foco:** com o campo de pedido do painel focado (e depois com o VS Code na frente), um clique no anel passou o Jarvis a *ouvindo* e a janela da frente e o foco do teclado continuaram onde estavam.
+- **Posição:** arrastar o anel com o mouse move a janela, não conta como clique e grava `widget.json`; fechando e abrindo, ele volta ao mesmo lugar. Com a posição salva num monitor que não existe (x = 3100), ele abriu no canto inferior direito. Os casos de monitor (sumiu, meio fora, entre dois monitores) estão em `backend/test/widget.test.ts`.
+- **Atalho ocupado:** com outro processo segurando Ctrl+Shift+J, o Jarvis registrou o aviso, mandou a notificação "Atalho do Jarvis indisponível" e o menu mostra "Atalho Ctrl+Shift+J ocupado ou inválido". Sem o outro processo, Ctrl+Shift+J (tecla de verdade) leva a *ouvindo*. Trocar o atalho nos ajustes vale na hora ("Ctrl+Alt+K" funcionou; "Banana" gera aviso de inválido).
+- **Silenciar:** com o microfone de verdade, o registro do Windows que acende o ícone do microfone (CapabilityAccessManager, `LastUsedTimeStop`) passou de "em uso" para "livre" ao marcar "Silenciar o microfone" na bandeja, e voltou a "em uso" ao desmarcar. No modo "só pelo atalho", fica livre dormindo, em uso só enquanto ouve, e livre de novo 8 s depois.
+- **Bandeja e menu do widget:** abrir painel, falar (com o atalho no nome), silenciar (marcado quando mudo; "Falar" desativado), sair. Clique duplo no anel abre o painel sem acordar o Jarvis.
+- **Sair:** o backend fecha o banco antes de sair: `jarvis.db-wal` e `-shm` somem (antes ficavam).
+- **Estados:** `descreverWidget` (testado) dá aparência e texto diferentes para cada estado; conferido na tela dormindo, ouvindo, falando (halo) e mudo (anel cinza riscado). Pedido escrito abre o balão à esquerda do anel, sem tirar o anel do lugar.
+- **Iniciar com o Windows:** com `JARVIS_INICIO_WINDOWS=1` (só para o teste no dev), ligar gravou "Jarvis Script" em `HKCU\...\Run` com `--oculto`; desligar apagou. O registro ficou igual ao de antes do teste.
+- **Consumo parado** (painel aberto, sempre atento): cerca de 3% de um núcleo; o backend com os modelos de voz ocupa ~380 MB.
+- Não deu para verificar aqui: reiniciar o Windows de verdade (e com o app instalado, que é quando a entrada vale), tirar um monitor com o app aberto (o código reage a `display-removed`, mas só há um monitor), a notificação aparecer como balão (ela foi para a Central de Ações; rodando sem instalar, o Windows mostra "Electron"), o leitor de tela (Narrador) lendo os estados, e a uma hora de uso.
+
+## Roteiro para o Vitor
+1. `npm run dev`. Aparecem o painel, o anel no canto inferior direito e o ícone redondo na bandeja (perto do relógio; pode estar escondido na setinha ^).
+2. Feche o painel no X. Diga "Jarvis, o que eu tenho hoje?": o anel fica mais grosso ouvindo, gira pensando, ganha um halo falando, e o balão mostra o que ele ouviu e a resposta.
+3. Clique no Bloco de Notas, digite algo e, sem clicar nele de novo, clique no anel: ele passa a ouvir e o que você digitar continua indo para o Bloco de Notas.
+4. Arraste o anel para outro canto. Saia (botão direito → "Sair do Jarvis") e abra de novo: ele volta para o mesmo lugar.
+5. Aperte **Ctrl+Shift+J** com outro programa na frente: ele passa a ouvir.
+6. Botão direito no ícone da bandeja → "Silenciar o microfone": o ícone de microfone do Windows (na bandeja) some e o anel fica cinza e riscado. Desmarque: o ícone volta.
+7. Clique duas vezes no anel: o painel abre.
+8. Teste da tarefa: deixe-o aberto por uma hora trabalhando normalmente e olhe o Gerenciador de Tarefas (o "Jarvis Script"/Electron e o "Jarvis Backend").
+9. "Iniciar com o Windows" só vale com o app instalado (`npm run exe`): instale, reinicie o computador e confira que só o anel e o ícone aparecem, sem o painel. O `npm run dev` nunca mexe nisso. Para desligar, por enquanto: Configurações do Windows › Aplicativos › Inicialização (a chave "iniciar com o Windows" nos Ajustes chega na Tarefa 11).

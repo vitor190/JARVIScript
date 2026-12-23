@@ -1,0 +1,199 @@
+/* Widget (seção 6): só o anel de latão sobre fundo transparente; o balão abre ao lado em conversa. */
+.janela-widget,
+.janela-widget body,
+.janela-widget #raiz {
+  background: transparent;
+}
+
+.widget {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  align-items: flex-start;
+  user-select: none;
+}
+
+/* O anel vem primeiro: com o balão à esquerda, ele fica na ponta direita da janela. */
+.widget.lado-esquerda {
+  flex-direction: row-reverse;
+}
+
+.widget.vertical-base {
+  align-items: flex-end;
+}
+
+.botao-anel {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.anel {
+  display: block;
+  overflow: visible;
+}
+
+.anel-fundo {
+  fill: var(--fundo);
+  opacity: 0.88;
+}
+
+.anel-traco {
+  fill: none;
+  stroke: var(--latao);
+  stroke-width: 3;
+  opacity: 0.6;
+  transition: stroke-width 0.15s, opacity 0.2s;
+}
+
+.anel-halo {
+  fill: none;
+  stroke: var(--latao);
+  stroke-width: 2;
+  opacity: 0;
+}
+
+.botao-anel:hover .anel-traco {
+  opacity: 0.85;
+}
+
+/* carregando: tracejado cinza */
+.anel-carregando .anel-traco {
+  stroke: var(--texto-secundario);
+  stroke-dasharray: 3 6;
+  opacity: 0.8;
+}
+
+/* sem conexão: pontilhado cinza, mais apagado */
+.anel-desconectado .anel-traco {
+  stroke: var(--texto-secundario);
+  stroke-dasharray: 1 7;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
+/* sem microfone: anel cinza contínuo (o balão explica o problema) */
+.anel-semMic .anel-traco {
+  stroke: var(--texto-secundario);
+  opacity: 0.9;
+}
+
+/* ouvindo: latão forte, miolo aquecido, espessura acompanha o microfone */
+.anel-ouvindo .anel-fundo {
+  fill: color-mix(in srgb, var(--latao) 22%, var(--fundo));
+  opacity: 0.95;
+}
+
+.anel-ouvindo .anel-traco {
+  stroke-width: calc(5px + var(--nivel, 0) * 6px);
+  opacity: 1;
+  transition: none;
+}
+
+/* pensando: um arco que gira devagar */
+.anel-pensando .anel-traco {
+  stroke-width: 4;
+  stroke-dasharray: 150 64;
+  stroke-linecap: round;
+  opacity: 1;
+  transform-origin: 48px 48px;
+  animation: anel-girar 1.4s linear infinite;
+}
+
+/* falando: anel firme e um halo que acompanha o volume da fala */
+.anel-falando .anel-traco {
+  stroke-width: 5;
+  opacity: 1;
+}
+
+.anel-falando .anel-halo {
+  opacity: calc(0.2 + var(--nivel, 0) * 0.7);
+  stroke-width: calc(1.5px + var(--nivel, 0) * 4px);
+}
+
+/* mudo: cinza e riscado */
+.anel-mudo .anel-traco {
+  stroke: var(--texto-secundario);
+  opacity: 0.85;
+}
+
+.anel-risco {
+  stroke: var(--texto-secundario);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+@keyframes anel-girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anel-pensando .anel-traco {
+    animation: none;
+    stroke-dasharray: 10 6;
+  }
+
+  .anel-traco {
+    transition: none;
+  }
+}
+
+.balao-widget {
+  flex: none;
+  width: 300px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--linhas);
+  border-radius: var(--raio);
+  background: var(--superficie);
+  color: var(--texto);
+  cursor: default;
+}
+
+.balao-widget p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.balao-widget p + p {
+  margin-top: 6px;
+}
+
+.balao-widget .autor {
+  color: var(--latao);
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.balao-widget-erro {
+  color: var(--texto);
+}
+
+.balao-widget-erro::before {
+  content: 'Microfone: ';
+  color: var(--texto-secundario);
+  font-weight: 600;
+}
+
+/* Texto só para leitor de tela. */
+.so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

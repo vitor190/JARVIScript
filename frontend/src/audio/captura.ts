@@ -3,7 +3,11 @@
 // fala, transcreve e procura o nome "Jarvis" é o backend; nada é gravado.
 // Microfone negado, ausente ou desconectado: mostra o problema e a solução, avisa o backend (`erroMic`)
 // e tenta de novo sozinho quando um aparelho de som é ligado.
-import type { RespostaConfig } from '../../../shared/tipos';
+// Só a janela do widget captura (`iniciarCaptura`). O painel só espelha a situação do microfone, por um
+// BroadcastChannel entre as duas janelas (`espelharCaptura`), e pode pedir "Tentar de novo".
+// Mudo (silenciar) fecha o microfone de fato: as faixas são encerradas e o Windows apaga o indicador.
+// No modo "só pelo atalho", o microfone só abre enquanto o Jarvis está ouvindo (clique no anel ou atalho).
+import type { EstadoJarvis, RespostaConfig } from '../../../shared/tipos';
 import { chamarApi } from '../api';
 import { enviarAudio, enviarMensagem, ouvirConexao, ouvirEvento } from '../ws';
 // no-inline: um arquivo próprio, porque a CSP do app (script-src 'self') não aceita data: URL.
@@ -16,6 +20,13 @@ export type SituacaoMic =
   | { tipo: 'erro'; texto: string };
 
 type OuvinteMic = (situacao: SituacaoMic) => void;
+
+/** Mensagens entre a janela que captura (widget) e as que espelham (painel). */
+type MensagemCanal = { tipo: 'situacao'; situacao: SituacaoMic } | { tipo: 'pedir' } | { tipo: 'tentar' };
+const NOME_CANAL = 'jarvis-microfone';
+
+export const MOTIVO_SILENCIADO = 'microfone silenciado';
+export const MOTIVO_ATALHO = 'modo "só pelo atalho": o microfone abre quando você clica no anel ou usa o atalho';
 
 export const ERRO_BLOQUEADO =
   'O Windows bloqueou o microfone. Abra Configurações, Privacidade, Microfone e permita aplicativos da área de trabalho.';
@@ -44,17 +55,38 @@ const ouvintes = new Set<OuvinteMic>();
 let aberto: Aberto | null = null;
 /** Muda a cada abertura ou fechamento: resultados de tentativas antigas são descartados. */
 let tentativa = 0;
-let iniciado = false;
+let papel: 'captura' | 'espelho' | null = null;
+let canal: BroadcastChannel | null = null;
+let estadoAtual: EstadoJarvis | null = null;
+/** Volume do último quadro do microfone, de 0 a 1 (para o anel). */
+let nivel = 0;
 let preferencia: { modo: RespostaConfig['modoEscuta']; microfone: string | null } | null = null;
 
 function mudar(nova: SituacaoMic): void {
   situacao = nova;
   for (const ouvinte of ouvintes) ouvinte(nova);
+  if (papel !== 'captura') return;
+  canal?.postMessage({ tipo: 'situacao', situacao: nova } satisfies MensagemCanal);
   if (nova.tipo === 'erro') enviarMensagem({ tipo: 'erroMic', texto: nova.texto });
+}
+
+/** Volume (RMS) de um quadro PCM 16 bits, de 0 a 1, ampliado para a fala ocupar o anel. */
+export function nivelDoQuadro(quadro: ArrayBuffer): number {
+  const amostras = new Int16Array(quadro);
+  if (amostras.length === 0) return 0;
+  let soma = 0;
+  for (const a of amostras) soma += a * a;
+  return Math.min(1, (Math.sqrt(soma / amostras.length) / 32768) * 6);
+}
+
+/** Volume atual do microfone, de 0 a 1 (0 com ele fechado). */
+export function nivelMic(): number {
+  return aberto ? nivel : 0;
 }
 
 function fechar(): void {
   tentativa++;
+  nivel = 0;
   if (!aberto) return;
   for (const faixa of aberto.stream.getTracks()) faixa.stop();
   void aberto.contexto.close().catch(() => undefined);
@@ -110,7 +142,10 @@ async function abrir(microfone: string | null): Promise<void> {
       channelCount: 1,
       channelCountMode: 'explicit',
     });
-    no.port.onmessage = (e: MessageEvent<ArrayBuffer>) => enviarAudio(e.data);
+    no.port.onmessage = (e: MessageEvent<ArrayBuffer>) => {
+      enviarAudio(e.data);
+      nivel = nivelDoQuadro(e.data);
+    };
     fonte.connect(no);
     // A saída fica em silêncio; ligar ao destino só mantém o processamento rodando.
     no.connect(contexto.destination);
@@ -134,7 +169,25 @@ async function abrir(microfone: string | null): Promise<void> {
   mudar({ tipo: 'ligado' });
 }
 
-/** Abre ou fecha o microfone conforme os ajustes (modo de escuta e microfone escolhido). */
+/**
+ * Abre ou fecha o microfone conforme o modo de escuta e o estado do Jarvis. `reabrir` tenta abrir de novo
+ * mesmo com erro ou já aberto (microfone trocado, "Tentar de novo").
+ */
+async function decidir(reabrir = false): Promise<void> {
+  if (!preferencia) return;
+  if (estadoAtual === 'mudo') {
+    fechar();
+    return mudar({ tipo: 'desligado', motivo: MOTIVO_SILENCIADO });
+  }
+  if (preferencia.modo !== 'sempre' && estadoAtual !== 'ouvindo') {
+    fechar();
+    return mudar({ tipo: 'desligado', motivo: MOTIVO_ATALHO });
+  }
+  if (!reabrir && (aberto || situacao.tipo === 'abrindo' || situacao.tipo === 'erro')) return;
+  await abrir(preferencia.microfone);
+}
+
+/** Lê os ajustes (modo de escuta e microfone escolhido) e decide. */
 async function aplicarAjustes(): Promise<void> {
   let config: RespostaConfig;
   try {
@@ -145,17 +198,13 @@ async function aplicarAjustes(): Promise<void> {
   const nova = { modo: config.modoEscuta, microfone: config.microfone };
   const mudou = !preferencia || preferencia.modo !== nova.modo || preferencia.microfone !== nova.microfone;
   preferencia = nova;
-  if (nova.modo !== 'sempre') {
-    fechar();
-    return mudar({ tipo: 'desligado', motivo: 'modo "só pelo atalho": o microfone fica fechado' });
-  }
-  if (mudou || situacao.tipo === 'desligado') await abrir(nova.microfone);
+  await decidir(mudou);
 }
 
-/** Tenta abrir o microfone de novo (botão "Tentar de novo"). */
+/** Tenta abrir o microfone de novo (botão "Tentar de novo"). No painel, pede ao widget. */
 export function tentarDeNovo(): void {
-  if (preferencia?.modo === 'atalho') return;
-  void abrir(preferencia?.microfone ?? null);
+  if (papel === 'espelho') return canal?.postMessage({ tipo: 'tentar' } satisfies MensagemCanal);
+  void decidir(true);
 }
 
 /** Avisa quando a situação do microfone muda. Chama logo com o valor atual. */
@@ -165,11 +214,23 @@ export function ouvirMic(ouvinte: OuvinteMic): () => void {
   return () => ouvintes.delete(ouvinte);
 }
 
-/** Liga a captura (uma vez, na abertura da tela). */
+/** Liga a captura (uma vez, na abertura da janela do widget). */
 export function iniciarCaptura(): void {
-  if (iniciado) return;
-  iniciado = true;
+  if (papel) return;
+  papel = 'captura';
+  canal = new BroadcastChannel(NOME_CANAL);
+  canal.onmessage = (e: MessageEvent<MensagemCanal>) => {
+    if (e.data?.tipo === 'pedir') canal?.postMessage({ tipo: 'situacao', situacao } satisfies MensagemCanal);
+    else if (e.data?.tipo === 'tentar') tentarDeNovo();
+  };
   ouvirEvento('config', () => void aplicarAjustes());
+  ouvirEvento('estado', (e) => {
+    const antes = estadoAtual;
+    estadoAtual = e.estado;
+    if (antes === e.estado) return;
+    // No modo "só pelo atalho", clicar de novo depois de um erro tenta abrir outra vez.
+    void decidir(preferencia?.modo === 'atalho' && e.estado === 'ouvindo' && situacao.tipo === 'erro');
+  });
   ouvirConexao((conectado) => {
     if (!conectado) return;
     if (!preferencia) void aplicarAjustes();
@@ -180,4 +241,15 @@ export function iniciarCaptura(): void {
   navigator.mediaDevices?.addEventListener('devicechange', () => {
     if (situacao.tipo === 'erro') tentarDeNovo();
   });
+}
+
+/** No painel: mostra a situação do microfone do widget, sem abrir microfone nenhum. */
+export function espelharCaptura(): void {
+  if (papel) return;
+  papel = 'espelho';
+  canal = new BroadcastChannel(NOME_CANAL);
+  canal.onmessage = (e: MessageEvent<MensagemCanal>) => {
+    if (e.data?.tipo === 'situacao') mudar(e.data.situacao);
+  };
+  canal.postMessage({ tipo: 'pedir' } satisfies MensagemCanal);
 }

@@ -39,6 +39,7 @@
       "dist/shared/**",
       "dist/electron/**",
       "dist/frontend/**",
+      "icones/**",
       "package.json"
     ],
     "asarUnpack": [

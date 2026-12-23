@@ -2,6 +2,7 @@
 // avisa o backend com `fimFala` quando a última frase de uma fala acaba e, sem a voz própria
 // (`falaSistema`), fala com a voz do Windows (`speechSynthesis`). `pararAudio` (ou o botão "parar")
 // corta na hora: a frase tocando para e o que estava na fila é descartado.
+// Só a janela do widget toca (ela existe com o painel fechado); `nivelFala` dá o volume para o anel.
 import { enviarMensagem, ouvirEvento } from '../ws';
 
 type Item =
@@ -11,6 +12,11 @@ type Item =
 type OuvinteTocando = (tocando: boolean) => void;
 
 let contexto: AudioContext | null = null;
+/** Mede o volume do que está tocando (para o anel reagir à fala). */
+let analisador: AnalyserNode | null = null;
+let amostrasNivel: Float32Array<ArrayBuffer> | null = null;
+/** Falando com a voz do Windows (sem áudio para medir). */
+let falandoSistema = false;
 let cadeia: Promise<void> = Promise.resolve();
 /** Muda a cada parada: itens de antes dela são descartados. */
 let geracao = 0;
@@ -25,9 +31,25 @@ function avisarTocando(): void {
 }
 
 function obterContexto(): AudioContext {
-  contexto ??= new AudioContext();
+  if (!contexto) {
+    contexto = new AudioContext();
+    analisador = contexto.createAnalyser();
+    analisador.fftSize = 512;
+    amostrasNivel = new Float32Array(analisador.fftSize);
+    analisador.connect(contexto.destination);
+  }
   if (contexto.state === 'suspended') void contexto.resume();
   return contexto;
+}
+
+/** Volume da fala agora, de 0 a 1. Na voz do Windows, que não dá para medir, um balanço suave. */
+export function nivelFala(): number {
+  if (falandoSistema) return 0.35 + 0.25 * Math.sin(performance.now() / 120);
+  if (!fonteAtual || !analisador || !amostrasNivel) return 0;
+  analisador.getFloatTimeDomainData(amostrasNivel);
+  let soma = 0;
+  for (const a of amostrasNivel) soma += a * a;
+  return Math.min(1, Math.sqrt(soma / amostrasNivel.length) * 4);
 }
 
 function decodificar(base64: string): Promise<AudioBuffer | null> {
@@ -47,7 +69,7 @@ function tocarBuffer(buffer: AudioBuffer): Promise<void> {
     const ctx = obterContexto();
     const fonte = ctx.createBufferSource();
     fonte.buffer = buffer;
-    fonte.connect(ctx.destination);
+    fonte.connect(analisador ?? ctx.destination);
     const fim = () => {
       if (fonteAtual === fonte) fonteAtual = null;
       encerrarAtual = null;
@@ -73,9 +95,11 @@ function falarPeloSistema(texto: string, velocidade: number): Promise<void> {
     const voz = speechSynthesis.getVoices().find((v) => v.lang.replace('_', '-').toLowerCase() === 'pt-br');
     if (voz) fala.voice = voz;
     const fim = () => {
+      falandoSistema = false;
       encerrarAtual = null;
       resolver();
     };
+    fala.onstart = () => (falandoSistema = true);
     fala.onend = fim;
     fala.onerror = fim;
     encerrarAtual = fim;
@@ -108,8 +132,9 @@ function enfileirar(item: Item): void {
   });
 }
 
-/** Para o som agora e descarta a fila desta janela. */
-function pararAqui(): void {
+/** Para o som agora e descarta a fila desta janela (sem avisar o backend). */
+export function pararAqui(): void {
+  falandoSistema = false;
   geracao++;
   try {
     fonteAtual?.stop();

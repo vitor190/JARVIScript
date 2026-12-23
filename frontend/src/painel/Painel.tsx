@@ -1,10 +1,10 @@
 // Moldura do painel (seção 6): topo com pedido e falar, abas Agenda, Conversa e Ajustes.
+// Quem ouve e fala é o widget; o painel manda `ativar`/`parar` e mostra o estado. Para sair: bandeja.
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import type { EstadoJarvis, RespostaConversa } from '../../../shared/tipos';
 import { ouvirMic, tentarDeNovo } from '../audio/captura';
 import type { SituacaoMic } from '../audio/captura';
-import { ouvirTocando, pararFala } from '../audio/tocador';
 import { chamarApi, textoDoErro } from '../api';
 import { enviarMensagem, ouvirConexao, ouvirEvento } from '../ws';
 import { Agenda, ehAvisoSemIa } from './Agenda/Agenda';
@@ -35,7 +35,6 @@ export function Painel() {
   const [aba, setAba] = useState<Aba>('agenda');
   const [conectado, setConectado] = useState(false);
   const [estado, setEstado] = useState<{ estado: EstadoJarvis; detalhe: string } | null>(null);
-  const [tocando, setTocando] = useState(false);
   const botoes = useRef(new Map<Aba, HTMLButtonElement>());
   const [pedido, setPedido] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -69,12 +68,11 @@ export function Painel() {
 
   useEffect(() => ouvirConexao(setConectado), []);
   useEffect(() => ouvirEvento('estado', (e) => setEstado({ estado: e.estado, detalhe: e.detalhe })), []);
-  useEffect(() => ouvirTocando(setTocando), []);
   useEffect(() => ouvirMic(setMic), []);
   useEffect(() => ouvirEvento('transcricao', (e) => setOuvido(e.texto)), []);
   // Respostas a pedidos falados também aparecem sob o topo (as escritas já chegam pelo POST).
   useEffect(() => ouvirEvento('resposta', (e) => setResposta({ texto: e.texto, erro: false })), []);
-  const falando = tocando || estado?.estado === 'falando';
+  const falando = estado?.estado === 'falando';
   useEffect(
     () =>
       ouvirEvento('aviso', (e) => {
@@ -122,7 +120,7 @@ export function Painel() {
           />
         </form>
         {falando && (
-          <button type="button" className="botao" title="Para a fala do Jarvis na hora." onClick={pararFala}>
+          <button type="button" className="botao" title="Para a fala do Jarvis na hora." onClick={() => enviarMensagem({ tipo: 'parar' })}>
             parar
           </button>
         )}
@@ -132,20 +130,9 @@ export function Painel() {
           disabled={!conectado}
           aria-pressed={estado?.estado === 'ouvindo'}
           title='Faz o Jarvis ouvir agora, sem precisar dizer "Jarvis". Durante a fala, interrompe e passa a ouvir.'
-          onClick={() => {
-            if (falando) pararFala();
-            enviarMensagem({ tipo: 'ativar' });
-          }}
+          onClick={() => enviarMensagem({ tipo: 'ativar' })}
         >
           falar
-        </button>
-        <button
-          type="button"
-          className="botao"
-          title="Encerra o Jarvis. Fechar a janela só a esconde: os lembretes continuam chegando."
-          onClick={() => void window.jarvis.sair()}
-        >
-          Sair
         </button>
       </header>
 

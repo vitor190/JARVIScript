@@ -1,5 +1,6 @@
-// Processo principal do Electron: instância única, token, backend, painel, notificações de lembrete
-// e a chave da OpenRouter (cifrada com safeStorage num arquivo em userData, entregue ao backend por mensagem).
+// Processo principal do Electron: instância única, token, backend, widget (ouve e fala), painel, bandeja,
+// atalho global, iniciar com o Windows, notificações de lembrete e a chave da OpenRouter (cifrada com
+// safeStorage num arquivo em userData, entregue ao backend por mensagem). Sair fecha o banco antes.
 import {
   app,
   BrowserWindow,
@@ -13,6 +14,11 @@ import {
   utilityProcess,
 } from 'electron';
 import type { NotificationConstructorOptions, UtilityProcess } from 'electron';
+import { desligarAtalho, registrarAtalho, textoAvisoAtalho } from './atalho.js';
+import type { SituacaoAtalho } from './atalho.js';
+import { Bandeja } from './bandeja.js';
+import { abertoPeloWindows, aplicarInicioComWindows } from './inicioWindows.js';
+import { Widget } from './widget.js';
 import { randomBytes } from 'node:crypto';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -27,6 +33,10 @@ const ID_APP = 'br.vitor.jarvisscript';
 
 /** Arquivo com a chave da OpenRouter cifrada (DPAPI do Windows, via safeStorage). */
 const ARQUIVO_CHAVE = 'chave-openrouter.bin';
+/** Posição do anel na tela. */
+const ARQUIVO_WIDGET = 'widget.json';
+/** Tempo para o backend fechar o banco ao sair; depois disso ele é encerrado à força. */
+const TEMPO_MAXIMO_ENCERRAR_MS = 3_000;
 
 interface Conexao {
   endereco: string;
@@ -34,9 +44,18 @@ interface Conexao {
 }
 
 let painel: BrowserWindow | null = null;
+let widget: Widget | null = null;
+let bandeja: Bandeja | null = null;
 let backend: UtilityProcess | null = null;
 let saindo = false;
+/** O backend já fechou o banco: o app pode terminar de sair. */
+let podeSair = false;
 let avisouQueContinua = false;
+/** Últimos ajustes aplicados aqui (atalho e iniciar com o Windows), vindos do backend. */
+const ajustesAplicados: { atalho: string | null; iniciarComWindows: boolean | null } = { atalho: null, iniciarComWindows: null };
+let situacaoAtalho: SituacaoAtalho | null = null;
+/** Último estado da conversa vindo do backend (pode chegar antes de a bandeja existir). */
+let ultimoEstado = { estado: 'carregando', detalhe: 'carregando' };
 
 /** Lembrete vindo do backend (ver backend/src/main.ts). */
 interface MensagemLembrete {
@@ -52,6 +71,8 @@ const notificacoes = new Set<Notification>();
 
 // Nome do app nas notificações do Windows. Precisa vir antes de qualquer janela ou notificação.
 app.setAppUserModelId(ID_APP);
+// A voz toca sem precisar de um clique antes (saudação, lembretes), em qualquer janela.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 // Instância única: a segunda abertura só foca a primeira.
 if (!app.requestSingleInstanceLock()) {
@@ -99,11 +120,6 @@ async function iniciar(): Promise<void> {
     conferirOrigem(evento.senderFrame?.url);
     return conexao;
   });
-  // Até a bandeja (Tarefa 10), o botão "Sair" do painel é o jeito de encerrar o app.
-  ipcMain.handle('jarvis:sair', (evento) => {
-    conferirOrigem(evento.senderFrame?.url);
-    app.quit();
-  });
   // A chave vem da tela uma vez, é cifrada aqui e vai ao backend. Nunca volta para a tela.
   ipcMain.handle('jarvis:salvarChave', (evento, chave: unknown) => {
     conferirOrigem(evento.senderFrame?.url);
@@ -118,7 +134,59 @@ async function iniciar(): Promise<void> {
 
   backend?.postMessage({ tipo: 'chave', chave: await lerChave() });
 
-  abrirPainel();
+  const urlTela = URL_DEV ?? `${ORIGEM_APP}/`;
+  bandeja = new Bandeja(path.join(app.getAppPath(), 'icones', 'bandeja.png'), {
+    abrirPainel: () => mostrarPainel(),
+    falar: () => comando({ tipo: 'ativar' }),
+    silenciar: (valor) => comando({ tipo: 'mudo', valor }),
+    sair: () => app.quit(),
+  });
+  // O backend já pode ter mandado o estado e os ajustes antes de a bandeja existir.
+  bandeja.atualizar({ ...ultimoEstado, ...situacaoNaBandeja() });
+  widget = new Widget({
+    url: new URL('?janela=widget', urlTela).toString(),
+    preload: caminhoPreload(),
+    arquivoPosicao: path.join(app.getPath('userData'), ARQUIVO_WIDGET),
+    conferirOrigem,
+    abrirPainel: () => mostrarPainel(),
+    mostrarMenu: (janela) => bandeja?.mostrarMenuEm(janela),
+  });
+  widget.abrir();
+
+  // Aberto pela inicialização do Windows: só o widget e a bandeja; o painel abre quando pedido.
+  if (!abertoPeloWindows()) abrirPainel();
+}
+
+/** Bandeja e atalho mandam ao backend as mesmas mensagens que uma janela manda pelo /ws. */
+function comando(mensagem: { tipo: 'ativar' } | { tipo: 'mudo'; valor: boolean }): void {
+  backend?.postMessage({ tipo: 'comando', mensagem });
+}
+
+/** Ajustes que o processo principal aplica: atalho global e iniciar com o Windows. */
+function aplicarAjustes(msg: { atalho?: unknown; iniciarComWindows?: unknown }): void {
+  if (saindo) return;
+  if (typeof msg.atalho === 'string' && msg.atalho !== ajustesAplicados.atalho) {
+    ajustesAplicados.atalho = msg.atalho;
+    situacaoAtalho = registrarAtalho(msg.atalho, () => comando({ tipo: 'ativar' }));
+    bandeja?.atualizar(situacaoNaBandeja());
+    const aviso = textoAvisoAtalho(situacaoAtalho);
+    if (aviso) {
+      console.error('[jarvis]', aviso);
+      notificar({ title: 'Atalho do Jarvis indisponível', body: aviso });
+    }
+  }
+  if (typeof msg.iniciarComWindows === 'boolean' && msg.iniciarComWindows !== ajustesAplicados.iniciarComWindows) {
+    ajustesAplicados.iniciarComWindows = msg.iniciarComWindows;
+    aplicarInicioComWindows(msg.iniciarComWindows);
+  }
+}
+
+function situacaoNaBandeja(): { atalho: string; avisoAtalho: string | null } {
+  return { atalho: situacaoAtalho?.atalho ?? '', avisoAtalho: situacaoAtalho ? textoAvisoAtalho(situacaoAtalho) : null };
+}
+
+function caminhoPreload(): string {
+  return path.join(app.getAppPath(), 'dist', 'electron', 'preload.cjs');
 }
 
 function caminhoChave(): string {
@@ -176,9 +244,14 @@ function iniciarBackend(token: string, origemTela: string): Promise<number> {
       TEMPO_MAXIMO_BACKEND_MS,
     );
 
-    processo.on('message', (msg: { tipo: string; porta?: number; motivo?: string }) => {
+    processo.on('message', (msg: { tipo: string; porta?: number; motivo?: string; estado?: unknown; detalhe?: unknown }) => {
       if (msg.tipo === 'lembrete') {
         mostrarLembrete(msg as unknown as MensagemLembrete);
+      } else if (msg.tipo === 'estado' && typeof msg.estado === 'string' && typeof msg.detalhe === 'string') {
+        ultimoEstado = { estado: msg.estado, detalhe: msg.detalhe };
+        bandeja?.atualizar(ultimoEstado);
+      } else if (msg.tipo === 'ajustes') {
+        aplicarAjustes(msg as { atalho?: unknown; iniciarComWindows?: unknown });
       } else if (msg.tipo === 'pronto' && typeof msg.porta === 'number') {
         clearTimeout(limite);
         resolver(msg.porta);
@@ -249,12 +322,10 @@ function abrirPainel(): void {
     show: false,
     autoHideMenuBar: true,
     webPreferences: {
-      preload: path.join(app.getAppPath(), 'dist', 'electron', 'preload.cjs'),
+      preload: caminhoPreload(),
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
-      // A voz do Jarvis toca sem precisar de um clique antes (saudação ao abrir, lembretes).
-      autoplayPolicy: 'no-user-gesture-required',
     },
   });
 
@@ -297,7 +368,7 @@ function avisarQueContinua(): void {
   avisouQueContinua = true;
   notificar({
     title: 'O Jarvis continua rodando',
-    body: 'Os lembretes seguem chegando. Abra o Jarvis Script de novo para ver o painel; para encerrar, use "Sair" no painel.',
+    body: 'Ele segue no anel da tela e no ícone da bandeja, ouvindo e lembrando. Clique duas vezes no anel para abrir o painel; para encerrar, use "Sair do Jarvis" no ícone da bandeja.',
   });
 }
 
@@ -338,11 +409,22 @@ function notificar(
   return n;
 }
 
-function encerrarBackend(): void {
-  if (backend) {
-    backend.kill();
-    backend = null;
-  }
+/** Pede ao backend para fechar o banco e sair; se ele não sair a tempo, encerra à força. */
+function encerrarBackend(): Promise<void> {
+  const processo = backend;
+  if (!processo) return Promise.resolve();
+  return new Promise((resolver) => {
+    const limite = setTimeout(() => {
+      console.error('[jarvis] O backend demorou para fechar: encerrando à força.');
+      processo.kill();
+      resolver();
+    }, TEMPO_MAXIMO_ENCERRAR_MS);
+    processo.once('exit', () => {
+      clearTimeout(limite);
+      resolver();
+    });
+    processo.postMessage({ tipo: 'encerrar' });
+  });
 }
 
 function falhar(mensagem: string, erro: unknown): void {
@@ -351,12 +433,22 @@ function falhar(mensagem: string, erro: unknown): void {
   app.quit();
 }
 
-// Fechar o painel não encerra o app (ele é escondido); a bandeja chega na Tarefa 10.
+// Fechar o painel não encerra o app: ele segue no widget e na bandeja.
 app.on('window-all-closed', () => {
   if (saindo) app.quit();
 });
 
-app.on('before-quit', () => {
+// Sair (bandeja, menu do widget, erro): solta o atalho, fecha as janelas e espera o backend fechar o banco.
+app.on('before-quit', (evento) => {
   saindo = true;
-  encerrarBackend();
+  if (podeSair) return;
+  evento.preventDefault();
+  desligarAtalho();
+  bandeja?.destruir();
+  bandeja = null;
+  widget?.fechar();
+  void encerrarBackend().finally(() => {
+    podeSair = true;
+    app.quit();
+  });
 });

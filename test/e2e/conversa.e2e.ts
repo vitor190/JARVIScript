@@ -2,6 +2,8 @@
 // dentista amanhã às três da tarde", abre o app de verdade (Electron) com esse WAV no lugar do microfone
 // (--use-fake-device-for-media-stream, --use-file-for-fake-audio-capture) numa pasta de dados temporária
 // e confere no banco que a tarefa foi criada, uma vez só, com a resposta do Jarvis gravada.
+// Desde a Tarefa 10 abre com --oculto (como na inicialização do Windows): só o widget, sem painel nenhum,
+// provando que ouvir, entender e responder funcionam com o painel fechado.
 //
 // Rodar: npm run e2e   (precisa dos modelos: npm run modelos; gera o build com npm run construir antes)
 // Sem microfone, sem internet e sem chave da IA: o interpretador local responde.
@@ -96,7 +98,7 @@ try {
   const electron = require('electron') as unknown as string;
   const filho = spawn(
     electron,
-    ['.', `--user-data-dir=${dados}`, '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${wav}`],
+    ['.', '--oculto', `--user-data-dir=${dados}`, '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${wav}`],
     { cwd: raiz, stdio: ['ignore', 'pipe', 'pipe'], env: semUrlDev() },
   );
   pid = filho.pid;
