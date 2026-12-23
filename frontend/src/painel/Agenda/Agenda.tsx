@@ -20,6 +20,11 @@ interface Aviso {
 
 const DURACAO_AVISO_MS = 10_000;
 
+/** Aviso de que o pedido foi respondido pelo plano B (o backend começa esses avisos assim). */
+export function ehAvisoSemIa(texto: string): boolean {
+  return texto.startsWith('Respondi sem IA');
+}
+
 export function Agenda() {
   const [tarefas, setTarefas] = useState<Tarefa[]>([]);
   const [carregou, setCarregou] = useState(false);
@@ -47,7 +52,14 @@ export function Agenda() {
   // Carrega ao abrir, a cada evento `tarefas` e ao reconectar (pode ter perdido eventos).
   useEffect(() => ouvirEvento('tarefas', () => carregar()), [carregar]);
   // Lembrete que acabou de tocar também aparece aqui, se o painel estiver aberto.
-  useEffect(() => ouvirEvento('aviso', (e) => setAviso({ id: Date.now(), texto: e.texto, desfazer: false })), []);
+  // Avisos de "respondi sem IA" ficam no topo do painel (Painel.tsx); aqui, os de lembrete.
+  useEffect(
+    () =>
+      ouvirEvento('aviso', (e) => {
+        if (!ehAvisoSemIa(e.texto)) setAviso({ id: Date.now(), texto: e.texto, desfazer: false });
+      }),
+    [],
+  );
   useEffect(
     () =>
       ouvirConexao((ok) => {

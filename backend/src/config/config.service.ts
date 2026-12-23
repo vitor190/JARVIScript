@@ -1,5 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Ajustes, RespostaConfig } from '../../../shared/tipos.js';
+import { ChaveIa } from '../assistente/chave.js';
+import { CotasIa } from '../assistente/cotas.js';
+import { modeloGratis } from '../assistente/openrouter.js';
 import { BANCO, Banco } from '../banco/banco.js';
 import { EventosJarvis } from '../eventos.js';
 import { ErroRegra } from '../tarefas/regras.js';
@@ -18,13 +21,8 @@ export const AJUSTES_PADRAO: Readonly<Ajustes> = {
   iniciarComWindows: true,
 };
 
-/** Limite diário de pedidos do plano grátis da OpenRouter. */
-export const LIMITE_DIARIO_IA = 50;
-
-/** Custo zero: só `openrouter/free` ou modelos terminados em `:free`. */
-export function modeloGratis(modelo: string): boolean {
-  return modelo === 'openrouter/free' || /^[\w.-]+\/[\w.:-]+:free$/.test(modelo);
-}
+export { LIMITE_DIARIO_IA } from '../assistente/cotas.js';
+export { modeloGratis };
 
 type Validador = (valor: unknown) => string | null;
 
@@ -75,6 +73,8 @@ export class ConfigService {
   constructor(
     @Inject(BANCO) private readonly banco: Banco,
     @Inject(EventosJarvis) private readonly eventos: EventosJarvis,
+    @Inject(ChaveIa) private readonly chave: ChaveIa,
+    @Inject(CotasIa) private readonly cotas: CotasIa,
   ) {}
 
   /** Ajustes salvos por cima dos padrões. Valores salvos que não valem mais são ignorados. */
@@ -95,8 +95,7 @@ export class ConfigService {
   }
 
   resposta(): RespostaConfig {
-    // temChave e uso da IA chegam de verdade na Tarefa 06.
-    return { ...this.ajustes(), temChave: false, usoIa: { hoje: 0, limite: LIMITE_DIARIO_IA } };
+    return { ...this.ajustes(), temChave: this.chave.tem, usoIa: this.cotas.uso() };
   }
 
   alterar(corpo: unknown): RespostaConfig {

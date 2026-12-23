@@ -10,7 +10,7 @@ Situação: a fazer, em andamento ou pronta. Data no formato AAAA-MM-DD.
 | 03 Painel com calendário | pronta | 2026-12-23 | Painel com abas, calendário do mês, coluna do dia, Atrasadas · Sem data, formulário, Desfazer; WebSocket `/ws` com token avisa `tarefas` e `config`. Falta o Vitor cadastrar a semana dele |
 | 04 Lembretes | pronta | 2026-12-23 | Verificação a cada 5 s, notificação com "Adiar 10 min" e clique que abre o painel, perdidos juntos ao abrir, fechar o painel só esconde (botão Sair). Falta o Vitor ver o nome "Jarvis Script" na notificação com o app instalado |
 | 05 Entender português sem IA | pronta | 2026-12-23 | Interpretador local (`shared/interpretador/`) com todas as frases de 5.6; `/api/conversa` (GET, POST, DELETE) grava `mensagens` e emite `resposta` com `fonte: local`; campo de pedido no topo e aba Conversa com Limpar. Falta o Vitor digitar os pedidos do roteiro |
-| 06 Ligar a IA | a fazer | | |
+| 06 Ligar a IA | pronta | 2026-12-23 | Cliente OpenRouter (um pedido por comando, 25 s, json_schema com recuo lembrado, JSON sujo), trava de modelo grátis, cotas 50/dia e 429 por minuto/dia, plano B com aviso; chave com safeStorage; Ajustes de IA. Falta o Vitor criar a chave e pedir "reorganiza meu dia, estou cansado" |
 | 07 Jarvis fala | a fazer | | |
 | 08 Jarvis ouve | a fazer | | |
 | 09 Conversa completa | a fazer | | |

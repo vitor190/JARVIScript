@@ -65,6 +65,12 @@ export interface RespostaConfig extends Ajustes {
   usoIa: { hoje: number; limite: number };
 }
 
+/** Resposta de POST /api/config/testar-chave. */
+export interface ResultadoTesteChave {
+  ok: boolean;
+  mensagem: string;
+}
+
 /** De onde veio a resposta do Jarvis (seção 5.3). */
 export type FonteResposta = 'ia' | 'local' | 'sistema';
 

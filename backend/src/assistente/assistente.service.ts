@@ -1,9 +1,11 @@
-// Assistente: recebe o pedido em texto, entende (por ora, só o interpretador local), executa as ações
-// pelas mesmas regras da API, grava a conversa e avisa as janelas com o evento `resposta`.
+// Assistente: recebe o pedido em texto, entende (IA primeiro; interpretador local como plano B), executa
+// as ações pelas mesmas regras da API, grava a conversa e avisa as janelas com o evento `resposta`.
+// Quando a IA não responde (sem chave, sem rede, cota, tempo esgotado, resposta inválida), o motivo
+// vai para a tela no evento `aviso`, nunca na fala.
 import { Inject, Injectable } from '@nestjs/common';
 import { carimboLocal, momentoLocal } from '../../../shared/datas.js';
 import { interpretar } from '../../../shared/interpretador/interpretar.js';
-import type { Acao, FonteResposta, Mensagem, RespostaConversa, RespostaJarvis } from '../../../shared/tipos.js';
+import type { Acao, Ajustes, FonteResposta, Mensagem, RespostaConversa, RespostaJarvis } from '../../../shared/tipos.js';
 import { BANCO, Banco } from '../banco/banco.js';
 import { ConfigService } from '../config/config.service.js';
 import { EventosJarvis } from '../eventos.js';
@@ -11,6 +13,11 @@ import { RELOGIO } from '../relogio.js';
 import type { Relogio } from '../relogio.js';
 import { ErroRegra } from '../tarefas/regras.js';
 import { ErroNaoEncontrado, TarefasService } from '../tarefas/tarefas.service.js';
+import { ChaveIa } from './chave.js';
+import { extrairJson } from './extrairJson.js';
+import { ClienteOpenRouter, ErroIa } from './openrouter.js';
+import { HISTORICO_IA_MENSAGENS, HISTORICO_IA_MINUTOS, montarMensagens } from './promptSistema.js';
+import { ErroRespostaInvalida, lerResposta, validarAcoes } from './validarAcoes.js';
 
 /** Tamanho máximo de um pedido escrito. */
 export const PEDIDO_MAXIMO = 500;
@@ -18,8 +25,9 @@ export const PEDIDO_MAXIMO = 500;
 export const HISTORICO_MAXIMO = 200;
 
 export const FALA_FALHA = 'Não consegui fazer isso';
+export const PREFIXO_AVISO_SEM_IA = 'Respondi sem IA';
 
-/** Resposta quando o interpretador local não entende (e a IA ainda não existe). */
+/** Resposta quando o interpretador local não entende (IA desligada ou fora do ar). */
 export function falaNaoEntendi(tratamento: string): string {
   return (
     `Desculpe, ${tratamento}, isso eu ainda não sei responder sem a IA. ` +
@@ -60,6 +68,8 @@ export class AssistenteService {
     @Inject(EventosJarvis) private readonly eventos: EventosJarvis,
     @Inject(TarefasService) private readonly tarefas: TarefasService,
     @Inject(ConfigService) private readonly config: ConfigService,
+    @Inject(ChaveIa) private readonly chave: ChaveIa,
+    @Inject(ClienteOpenRouter) private readonly cliente: ClienteOpenRouter,
   ) {}
 
   /** Histórico, do mais antigo ao mais novo (só as últimas mensagens). */
@@ -84,8 +94,17 @@ export class AssistenteService {
     return { id: Number(r.lastInsertRowid), autor, texto, fonte, em };
   }
 
+  /** Até 6 mensagens dos últimos 10 minutos, anteriores ao pedido atual, da mais antiga à mais nova. */
+  private recentes(antesDoId: number): Mensagem[] {
+    const desde = carimboLocal(new Date(this.relogio.agora().getTime() - HISTORICO_IA_MINUTOS * 60_000));
+    const linhas = this.banco.db
+      .prepare('SELECT id, autor, texto, fonte, em FROM mensagens WHERE id < ? AND em >= ? ORDER BY id DESC LIMIT ?')
+      .all(antesDoId, desde, HISTORICO_IA_MENSAGENS) as unknown as Mensagem[];
+    return linhas.reverse().map((m) => ({ ...m }));
+  }
+
   /** Pedido digitado (ou, mais tarde, falado): entende, executa, grava e avisa as janelas. */
-  pedir(entrada: unknown): RespostaConversa {
+  async pedir(entrada: unknown): Promise<RespostaConversa> {
     if (typeof entrada !== 'string' || entrada.trim().length === 0) {
       throw new ErroRegra('Escreva o pedido: o texto não pode ficar vazio.');
     }
@@ -94,17 +113,64 @@ export class AssistenteService {
       throw new ErroRegra(`O pedido pode ter no máximo ${PEDIDO_MAXIMO} caracteres (veio com ${texto.length}).`);
     }
     const pedido = this.gravar('usuario', texto, null);
-    const tratamento = this.config.ajustes().tratamento;
+    const ajustes = this.config.ajustes();
+
+    let fala: string | null = null;
+    let aviso: string | null = null;
+    if (ajustes.usarIa) {
+      try {
+        fala = await this.perguntarIa(texto, pedido.id, ajustes);
+      } catch (erro) {
+        if (!(erro instanceof ErroIa)) {
+          console.error('[assistente] Falha inesperada ao usar a IA:', erro instanceof Error ? erro.message : String(erro));
+        }
+        aviso = `${PREFIXO_AVISO_SEM_IA}: ${erro instanceof ErroIa ? erro.message : 'erro inesperado ao usar a IA.'}`;
+      }
+    }
+    const fonte: FonteResposta = fala === null ? 'local' : 'ia';
+    fala ??= this.responderLocal(texto, ajustes.tratamento);
+
+    const resposta = this.gravar('jarvis', fala, fonte);
+    this.eventos.emit('resposta', { texto: fala, fonte });
+    if (aviso) this.eventos.emit('aviso', aviso);
+    return { pedido, resposta };
+  }
+
+  /** Plano B: o interpretador local, aqui no computador. */
+  private responderLocal(texto: string, tratamento: string): string {
     const entendido = interpretar(texto, {
       agora: momentoLocal(this.relogio.agora()),
       tarefas: this.tarefas.listar(),
       tratamento,
     });
-    const fala = entendido ? this.executar(entendido) : falaNaoEntendi(tratamento);
-    const fonte: FonteResposta = 'local';
-    const resposta = this.gravar('jarvis', fala, fonte);
-    this.eventos.emit('resposta', { texto: fala, fonte });
-    return { pedido, resposta };
+    return entendido ? this.executar(entendido) : falaNaoEntendi(tratamento);
+  }
+
+  /** Um pedido à IA; executa as ações dela e devolve a fala final. ErroIa = use o plano B. */
+  private async perguntarIa(texto: string, idPedido: number, ajustes: Ajustes): Promise<string> {
+    const mensagens = montarMensagens(
+      { agora: this.relogio.agora(), tratamento: ajustes.tratamento, tarefas: this.tarefas.listar() },
+      this.recentes(idPedido),
+      texto,
+    );
+    const bruto = await this.cliente.conversar(this.chave.obter(), ajustes.modelo, mensagens);
+    const dado = extrairJson(bruto);
+    if (!dado) throw new ErroIa('invalida', 'a IA mandou uma resposta que não entendi.');
+    let lida: { fala: string; acoes: unknown[] };
+    try {
+      lida = lerResposta(dado);
+    } catch (erro) {
+      if (erro instanceof ErroRespostaInvalida) throw new ErroIa('invalida', `a IA mandou uma resposta fora do formato (${erro.message})`);
+      throw erro;
+    }
+    let acoes: Acao[];
+    try {
+      acoes = validarAcoes(lida.acoes);
+    } catch (erro) {
+      if (erro instanceof ErroRegra) return `${FALA_FALHA}: ${motivo(erro)}`;
+      throw erro;
+    }
+    return this.executar({ fala: lida.fala, acoes });
   }
 
   /**

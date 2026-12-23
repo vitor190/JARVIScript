@@ -25,6 +25,7 @@ export class GatewayWs implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly avisarConfig = () => this.enviar({ tipo: 'config' });
   private readonly avisarLembrete = (aviso: AvisoLembrete) =>
     this.enviar({ tipo: 'aviso', texto: textoDoAviso(aviso) });
+  private readonly avisarTexto = (texto: string) => this.enviar({ tipo: 'aviso', texto });
   private readonly avisarResposta = ({ texto, fonte }: { texto: string; fonte: FonteResposta }) =>
     this.enviar({ tipo: 'resposta', texto, fonte });
   private readonly aoPedirUpgrade = (pedido: IncomingMessage, socket: Duplex, cabeca: Buffer) =>
@@ -44,6 +45,7 @@ export class GatewayWs implements OnApplicationBootstrap, OnModuleDestroy {
     this.eventos.on('config', this.avisarConfig);
     this.eventos.on('lembrete', this.avisarLembrete);
     this.eventos.on('resposta', this.avisarResposta);
+    this.eventos.on('aviso', this.avisarTexto);
   }
 
   onModuleDestroy(): void {
@@ -52,6 +54,7 @@ export class GatewayWs implements OnApplicationBootstrap, OnModuleDestroy {
     this.eventos.off('config', this.avisarConfig);
     this.eventos.off('lembrete', this.avisarLembrete);
     this.eventos.off('resposta', this.avisarResposta);
+    this.eventos.off('aviso', this.avisarTexto);
     for (const cliente of this.wss.clients) cliente.terminate();
     this.wss.close();
   }

@@ -1,7 +1,20 @@
-// Processo principal do Electron: instância única, token, backend, painel e notificações de lembrete.
-import { app, BrowserWindow, dialog, ipcMain, net, Notification, protocol, session, utilityProcess } from 'electron';
+// Processo principal do Electron: instância única, token, backend, painel, notificações de lembrete
+// e a chave da OpenRouter (cifrada com safeStorage num arquivo em userData, entregue ao backend por mensagem).
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  net,
+  Notification,
+  protocol,
+  safeStorage,
+  session,
+  utilityProcess,
+} from 'electron';
 import type { NotificationConstructorOptions, UtilityProcess } from 'electron';
 import { randomBytes } from 'node:crypto';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -11,6 +24,9 @@ const URL_DEV = process.env.VITE_DEV_SERVER_URL;
 const TEMPO_MAXIMO_BACKEND_MS = 20_000;
 /** O mesmo `appId` do instalador: o Windows mostra o nome do app na notificação. */
 const ID_APP = 'br.vitor.jarvisscript';
+
+/** Arquivo com a chave da OpenRouter cifrada (DPAPI do Windows, via safeStorage). */
+const ARQUIVO_CHAVE = 'chave-openrouter.bin';
 
 interface Conexao {
   endereco: string;
@@ -75,8 +91,53 @@ async function iniciar(): Promise<void> {
     conferirOrigem(evento.senderFrame?.url);
     app.quit();
   });
+  // A chave vem da tela uma vez, é cifrada aqui e vai ao backend. Nunca volta para a tela.
+  ipcMain.handle('jarvis:salvarChave', (evento, chave: unknown) => {
+    conferirOrigem(evento.senderFrame?.url);
+    return salvarChave(chave);
+  });
+  ipcMain.handle('jarvis:apagarChave', async (evento) => {
+    conferirOrigem(evento.senderFrame?.url);
+    await rm(caminhoChave(), { force: true });
+    backend?.postMessage({ tipo: 'chave', chave: null });
+    return { ok: true };
+  });
+
+  backend?.postMessage({ tipo: 'chave', chave: await lerChave() });
 
   abrirPainel();
+}
+
+function caminhoChave(): string {
+  return path.join(app.getPath('userData'), ARQUIVO_CHAVE);
+}
+
+/** Lê e decifra a chave guardada; null se não houver ou não der para decifrar. */
+async function lerChave(): Promise<string | null> {
+  try {
+    if (!(await safeStorage.isAsyncEncryptionAvailable())) return null;
+    const { result } = await safeStorage.decryptStringAsync(await readFile(caminhoChave()));
+    return result || null;
+  } catch {
+    return null;
+  }
+}
+
+async function salvarChave(entrada: unknown): Promise<{ ok: boolean; mensagem?: string }> {
+  const chave = typeof entrada === 'string' ? entrada.trim() : '';
+  if (chave.length < 10 || chave.length > 300 || /\s/.test(chave)) {
+    return { ok: false, mensagem: 'Isso não parece uma chave da OpenRouter (ela começa com "sk-or-" e não tem espaços).' };
+  }
+  if (!(await safeStorage.isAsyncEncryptionAvailable())) {
+    return { ok: false, mensagem: 'O Windows não liberou a criptografia para guardar a chave com segurança.' };
+  }
+  try {
+    await writeFile(caminhoChave(), await safeStorage.encryptStringAsync(chave));
+  } catch {
+    return { ok: false, mensagem: 'Não consegui gravar a chave na pasta do Jarvis.' };
+  }
+  backend?.postMessage({ tipo: 'chave', chave });
+  return { ok: true };
 }
 
 /**

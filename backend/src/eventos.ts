@@ -15,12 +15,14 @@ export interface AvisoLembrete {
  * Eventos internos do backend. `tarefas` e `config` avisam que os dados mudaram (o GatewayWs repassa às janelas).
  * `lembrete` vai ao processo principal (notificação do Windows) e às janelas como `aviso`.
  * `resposta` é o que o Jarvis respondeu a um pedido, com a fonte (`ia`, `local` ou `sistema`).
+ * `aviso` é um texto curto para a tela (ex.: "Respondi sem IA: …"), nunca falado.
  */
 export interface MapaEventos {
   tarefas: [];
   config: [];
   lembrete: [AvisoLembrete];
   resposta: [{ texto: string; fonte: FonteResposta }];
+  aviso: [string];
 }
 
 export class EventosJarvis extends EventEmitter<MapaEventos> {}

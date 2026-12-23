@@ -2,6 +2,8 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
 import { AppModule } from './app.module.js';
+import { OPCOES_IA_PADRAO } from './assistente/openrouter.js';
+import type { OpcoesIa } from './assistente/openrouter.js';
 import { Banco } from './banco/banco.js';
 import { EventosJarvis } from './eventos.js';
 import { relogioDoSistema } from './relogio.js';
@@ -19,6 +21,8 @@ export interface OpcoesApp {
   relogio?: Relogio;
   /** Eventos internos; nos testes, para escutar "tarefas mudaram". */
   eventos?: EventosJarvis;
+  /** Cliente da OpenRouter; nos testes, endereço de um servidor simulado e limite de tempo curto. */
+  ia?: Partial<OpcoesIa>;
 }
 
 /** Cria o app Nest (ainda sem escutar porta). O banco fecha junto com `app.close()`. */
@@ -28,11 +32,12 @@ export async function criarApp({
   arquivoBanco,
   relogio = relogioDoSistema,
   eventos = new EventosJarvis(),
+  ia,
 }: OpcoesApp): Promise<INestApplication> {
   const banco = new Banco(arquivoBanco);
   let app: INestApplication;
   try {
-    app = await NestFactory.create(AppModule.com({ token, origens, banco, relogio, eventos }), {
+    app = await NestFactory.create(AppModule.com({ token, origens, banco, relogio, eventos, opcoesIa: { ...OPCOES_IA_PADRAO, ...ia } }), {
       logger: ['error', 'warn'],
     });
   } catch (erro) {

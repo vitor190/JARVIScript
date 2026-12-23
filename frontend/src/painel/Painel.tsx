@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import type { RespostaConversa } from '../../../shared/tipos';
 import { chamarApi, textoDoErro } from '../api';
-import { ouvirConexao } from '../ws';
-import { Agenda } from './Agenda/Agenda';
+import { ouvirConexao, ouvirEvento } from '../ws';
+import { Agenda, ehAvisoSemIa } from './Agenda/Agenda';
+import { Ajustes } from './Ajustes';
 import { Conversa } from './Conversa';
 
 type Aba = 'agenda' | 'conversa' | 'ajustes';
@@ -23,6 +24,8 @@ export function Painel() {
   const [enviando, setEnviando] = useState(false);
   /** Última resposta, mostrada sob o topo fora da aba Conversa. */
   const [resposta, setResposta] = useState<{ texto: string; erro: boolean } | null>(null);
+  /** Por que a última resposta veio sem IA (evento `aviso`), mostrado em qualquer aba. */
+  const [avisoIa, setAvisoIa] = useState<string | null>(null);
   /** Muda a cada pedido enviado, para a aba Conversa recarregar. */
   const [versaoConversa, setVersaoConversa] = useState(0);
 
@@ -31,6 +34,7 @@ export function Painel() {
     const texto = pedido.trim();
     if (!texto || enviando) return;
     setEnviando(true);
+    setAvisoIa(null);
     chamarApi<RespostaConversa>('/conversa', 'POST', { texto })
       .then((r) => {
         setPedido('');
@@ -44,6 +48,13 @@ export function Painel() {
   };
 
   useEffect(() => ouvirConexao(setConectado), []);
+  useEffect(
+    () =>
+      ouvirEvento('aviso', (e) => {
+        if (ehAvisoSemIa(e.texto)) setAvisoIa(e.texto);
+      }),
+    [],
+  );
 
   // Setas trocam de aba (padrão de abas acessíveis, ativação automática).
   const teclaNasAbas = (e: KeyboardEvent) => {
@@ -106,6 +117,14 @@ export function Painel() {
             </button>
           </div>
         )}
+        {avisoIa && (
+          <div className="aviso-ia">
+            <span>{avisoIa}</span>
+            <button type="button" className="botao-icone" aria-label="Fechar aviso" onClick={() => setAvisoIa(null)}>
+              ×
+            </button>
+          </div>
+        )}
       </div>
 
       <nav className="abas" role="tablist" aria-label="Seções do painel" onKeyDown={teclaNasAbas}>
@@ -132,9 +151,7 @@ export function Painel() {
       <main className="conteudo" role="tabpanel" id={`painel-${aba}`} aria-labelledby={`aba-${aba}`}>
         {aba === 'agenda' && <Agenda />}
         {aba === 'conversa' && <Conversa versao={versaoConversa} />}
-        {aba === 'ajustes' && (
-          <p className="vazio-aba">Os ajustes (voz, IA, atalho) chegam numa próxima versão.</p>
-        )}
+        {aba === 'ajustes' && <Ajustes />}
       </main>
     </div>
   );

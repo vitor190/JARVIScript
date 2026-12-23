@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import type { DynamicModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import type { OpcoesIa } from './assistente/openrouter.js';
 import type { Banco } from './banco/banco.js';
 import { ConfigModule } from './config/config.module.js';
 import { ConversaModule } from './conversa/conversa.module.js';
@@ -21,15 +22,16 @@ export interface DependenciasApp {
   banco: Banco;
   relogio: Relogio;
   eventos: EventosJarvis;
+  opcoesIa: OpcoesIa;
 }
 
 @Module({})
 export class AppModule {
   /** Monta o módulo raiz com o token desta abertura, as origens da tela, o banco e o relógio. */
-  static com({ token, origens, banco, relogio, eventos }: DependenciasApp): DynamicModule {
+  static com({ token, origens, banco, relogio, eventos, opcoesIa }: DependenciasApp): DynamicModule {
     return {
       module: AppModule,
-      imports: [NucleoModule.com(banco, relogio, eventos), SaudeModule, TarefasModule, ConfigModule, LembretesModule, ConversaModule],
+      imports: [NucleoModule.com(banco, relogio, eventos, opcoesIa), SaudeModule, TarefasModule, ConfigModule, LembretesModule, ConversaModule],
       providers: [
         { provide: TOKEN_JARVIS, useValue: token },
         { provide: ORIGENS_JARVIS, useValue: origens },

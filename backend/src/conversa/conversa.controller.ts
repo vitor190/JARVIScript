@@ -14,7 +14,7 @@ export class ConversaController {
   }
 
   @Post()
-  pedir(@Body() corpo: unknown): RespostaConversa {
+  async pedir(@Body() corpo: unknown): Promise<RespostaConversa> {
     if (typeof corpo !== 'object' || corpo === null || Array.isArray(corpo)) {
       throw new ErroRegra('Envie um objeto JSON com o campo "texto".');
     }
