@@ -8,7 +8,7 @@ Situação: a fazer, em andamento ou pronta. Data no formato AAAA-MM-DD.
 | 01 Esqueleto que já vira .exe | pronta | 2026-12-23 | Electron 45 + Nest 12 + React 19; token, instância única, instalador NSIS. Falta o Vitor instalar o .exe |
 | 02 Tarefas e banco | pronta | 2026-12-23 | SQLite com migrações, regras de 5.1, rotas de tarefas e config, relógio injetável, evento interno. Botão provisório (removido na 03) |
 | 03 Painel com calendário | pronta | 2026-12-23 | Painel com abas, calendário do mês, coluna do dia, Atrasadas · Sem data, formulário, Desfazer; WebSocket `/ws` com token avisa `tarefas` e `config`. Falta o Vitor cadastrar a semana dele |
-| 04 Lembretes | a fazer | | |
+| 04 Lembretes | pronta | 2026-12-23 | Verificação a cada 5 s, notificação com "Adiar 10 min" e clique que abre o painel, perdidos juntos ao abrir, fechar o painel só esconde (botão Sair). Falta o Vitor ver o nome "Jarvis Script" na notificação com o app instalado |
 | 05 Entender português sem IA | a fazer | | |
 | 06 Ligar a IA | a fazer | | |
 | 07 Jarvis fala | a fazer | | |

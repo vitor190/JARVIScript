@@ -158,7 +158,7 @@ describe('API de tarefas', () => {
     assert.equal(r.corpo.lembrarEm, '2026-12-29T10:45');
   });
 
-  it('adiar (soneca) muda só lembrarEm', async () => {
+  it('adiar (soneca) muda lembrarEm e libera o lembrete para tocar de novo', async () => {
     const tarefas = ctx.app.get(BANCO) as Banco;
     const { corpo: t } = await ctx.api('POST', '/tarefas', { titulo: 'Remédio', hora: '14:00' });
     tarefas.db.prepare("UPDATE tarefas SET lembradoEm = '2026-12-23T14:00' WHERE id = ?").run(t.id);
@@ -167,7 +167,7 @@ describe('API de tarefas', () => {
     const { TarefasService } = await import('../src/tarefas/tarefas.service.js');
     const servico = ctx.app.get(TarefasService);
     const depois = servico.adiar(t.id, 15);
-    assert.deepEqual(depois, { ...antes, lembrarEm: '2026-12-23T14:15' });
+    assert.deepEqual(depois, { ...antes, lembrarEm: '2026-12-23T14:15', lembradoEm: null });
     assert.throws(() => servico.adiar(t.id, 0), /Adiamento inválido/);
   });
 

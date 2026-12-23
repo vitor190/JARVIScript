@@ -1,6 +1,6 @@
-// Processo principal do Electron: instância única, token, backend e painel.
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, utilityProcess } from 'electron';
-import type { UtilityProcess } from 'electron';
+// Processo principal do Electron: instância única, token, backend, painel e notificações de lembrete.
+import { app, BrowserWindow, dialog, ipcMain, net, Notification, protocol, session, utilityProcess } from 'electron';
+import type { NotificationConstructorOptions, UtilityProcess } from 'electron';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -9,6 +9,8 @@ const ESQUEMA = 'app';
 const ORIGEM_APP = `${ESQUEMA}://jarvis`;
 const URL_DEV = process.env.VITE_DEV_SERVER_URL;
 const TEMPO_MAXIMO_BACKEND_MS = 20_000;
+/** O mesmo `appId` do instalador: o Windows mostra o nome do app na notificação. */
+const ID_APP = 'br.vitor.jarvisscript';
 
 interface Conexao {
   endereco: string;
@@ -18,17 +20,29 @@ interface Conexao {
 let painel: BrowserWindow | null = null;
 let backend: UtilityProcess | null = null;
 let saindo = false;
+let avisouQueContinua = false;
+
+/** Lembrete vindo do backend (ver backend/src/main.ts). */
+interface MensagemLembrete {
+  tipo: 'lembrete';
+  ids: number[];
+  titulo: string;
+  corpo: string;
+  perdidos: boolean;
+}
+
+/** Notificações vivas: sem referência, o coletor de lixo some com elas e os cliques se perdem. */
+const notificacoes = new Set<Notification>();
+
+// Nome do app nas notificações do Windows. Precisa vir antes de qualquer janela ou notificação.
+app.setAppUserModelId(ID_APP);
 
 // Instância única: a segunda abertura só foca a primeira.
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    if (!painel) return;
-    if (painel.isMinimized()) painel.restore();
-    painel.show();
-    painel.focus();
-  });
+  // Abrir o app de novo (atalho, menu Iniciar) mostra o painel escondido.
+  app.on('second-instance', () => mostrarPainel());
 
   protocol.registerSchemesAsPrivileged([
     { scheme: ESQUEMA, privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -49,10 +63,17 @@ async function iniciar(): Promise<void> {
 
   if (!URL_DEV) registrarProtocolo(porta);
 
-  ipcMain.handle('jarvis:conexao', (evento) => {
-    const url = evento.senderFrame?.url;
+  const conferirOrigem = (url: string | undefined) => {
     if (!url || origemDe(url) !== origemTela) throw new Error('Origem não autorizada.');
+  };
+  ipcMain.handle('jarvis:conexao', (evento) => {
+    conferirOrigem(evento.senderFrame?.url);
     return conexao;
+  });
+  // Até a bandeja (Tarefa 10), o botão "Sair" do painel é o jeito de encerrar o app.
+  ipcMain.handle('jarvis:sair', (evento) => {
+    conferirOrigem(evento.senderFrame?.url);
+    app.quit();
   });
 
   abrirPainel();
@@ -82,7 +103,9 @@ function iniciarBackend(token: string, origemTela: string): Promise<number> {
     );
 
     processo.on('message', (msg: { tipo: string; porta?: number; motivo?: string }) => {
-      if (msg.tipo === 'pronto' && typeof msg.porta === 'number') {
+      if (msg.tipo === 'lembrete') {
+        mostrarLembrete(msg as unknown as MensagemLembrete);
+      } else if (msg.tipo === 'pronto' && typeof msg.porta === 'number') {
         clearTimeout(limite);
         resolver(msg.porta);
       } else if (msg.tipo === 'falhou') {
@@ -155,12 +178,82 @@ function abrirPainel(): void {
 
   painel.once('ready-to-show', () => painel?.show());
   painel.on('closed', () => (painel = null));
+  // Fechar o painel só o esconde: o app segue vivo para os lembretes chegarem.
+  painel.on('close', (evento) => {
+    if (saindo) return;
+    evento.preventDefault();
+    painel?.hide();
+    avisarQueContinua();
+  });
+  // Desligar ou sair do Windows encerra de verdade.
+  painel.on('session-end', () => {
+    saindo = true;
+  });
 
   // A janela nunca navega para fora do app nem abre janelas novas.
   painel.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   painel.webContents.on('will-navigate', (evento) => evento.preventDefault());
 
   void painel.loadURL(URL_DEV ?? `${ORIGEM_APP}/`);
+}
+
+/** Mostra o painel (criando de novo, se preciso) e o traz para a frente. */
+function mostrarPainel(): void {
+  if (!app.isReady() || saindo) return;
+  if (!painel) {
+    if (backend) abrirPainel();
+    return;
+  }
+  if (painel.isMinimized()) painel.restore();
+  painel.show();
+  painel.focus();
+}
+
+/** Na primeira vez que o painel é fechado, explica que o Jarvis continua rodando. */
+function avisarQueContinua(): void {
+  if (avisouQueContinua) return;
+  avisouQueContinua = true;
+  notificar({
+    title: 'O Jarvis continua rodando',
+    body: 'Os lembretes seguem chegando. Abra o Jarvis Script de novo para ver o painel; para encerrar, use "Sair" no painel.',
+  });
+}
+
+/** Notificação do Windows do lembrete, com "Adiar 10 min" e clique que abre o painel. */
+function mostrarLembrete(msg: MensagemLembrete): void {
+  if (!Array.isArray(msg.ids) || msg.ids.length === 0) return;
+  const notificacao = notificar(
+    {
+      title: msg.titulo,
+      body: msg.corpo,
+      actions: [{ type: 'button', text: 'Adiar 10 min' }],
+      timeoutType: 'never',
+    },
+    (n) =>
+      n.on('action', () => {
+        backend?.postMessage({ tipo: 'adiar', ids: msg.ids });
+        n.close();
+      }),
+  );
+  if (!notificacao) console.error('[jarvis] Notificações não são suportadas aqui. Lembrete:', msg.titulo);
+}
+
+function notificar(
+  opcoes: NotificationConstructorOptions,
+  preparar?: (n: Notification) => void,
+): Notification | null {
+  if (!Notification.isSupported()) return null;
+  const n = new Notification(opcoes);
+  notificacoes.add(n);
+  n.on('click', () => mostrarPainel());
+  n.on('close', () => notificacoes.delete(n));
+  n.on('failed', (_e, erro) => {
+    notificacoes.delete(n);
+    console.error('[jarvis] A notificação falhou:', erro);
+  });
+  preparar?.(n);
+  n.show();
+  return n;
 }
 
 function encerrarBackend(): void {
@@ -176,8 +269,10 @@ function falhar(mensagem: string, erro: unknown): void {
   app.quit();
 }
 
-// Por enquanto fechar o painel encerra o app (a bandeja chega na Tarefa 10).
-app.on('window-all-closed', () => app.quit());
+// Fechar o painel não encerra o app (ele é escondido); a bandeja chega na Tarefa 10.
+app.on('window-all-closed', () => {
+  if (saindo) app.quit();
+});
 
 app.on('before-quit', () => {
   saindo = true;

@@ -32,11 +32,24 @@
 7. Testes com relógio controlável.
 
 ## Pronto quando
-- [ ] cada lembrete toca uma vez só (teste)
-- [ ] teste: antecedência (ex.: 15 min antes)
-- [ ] teste: soneca de 10 minutos toca de novo
-- [ ] teste: perdidos com o PC desligado são avisados juntos ao abrir
-- [ ] teste: tarefa remarcada (data/hora/antecedência) toca de novo no novo horário
-- [ ] notificação do Windows aparece com o nome do app (`setAppUserModelId`)
-- [ ] com o painel fechado, o lembrete ainda chega
-- [ ] `npm run tipos` e `npm run teste` passam
+- [x] cada lembrete toca uma vez só (teste)
+- [x] teste: antecedência (ex.: 15 min antes)
+- [x] teste: soneca de 10 minutos toca de novo
+- [x] teste: perdidos com o PC desligado são avisados juntos ao abrir
+- [x] teste: tarefa remarcada (data/hora/antecedência) toca de novo no novo horário
+- [x] notificação do Windows aparece com o nome do app (`setAppUserModelId`) — *ver nota abaixo*
+- [x] com o painel fechado, o lembrete ainda chega
+- [x] `npm run tipos` e `npm run teste` passam
+
+### Como foi conferido (2026-12-23, Windows 10, app compilado com pasta de dados separada)
+- Testes automáticos em `backend/test/lembretes.test.ts` (relógio controlável): uma vez só, antecedência, 09:00 sem hora, antecedência passada, soneca, perdidos ao reabrir o banco, remarcado por data/hora/antecedência, textos.
+- Na prática: tarefa para o minuto seguinte, painel fechado → a notificação "Lembrete: Teste do lembrete · Hoje às 04:20 · …" apareceu no canto da tela com "Adiar 10 min"; o clique em "Adiar 10 min" mudou `lembrarEm` para 04:30 e zerou `lembradoEm`, e às 04:30 tocou de novo. Fechar no X escondeu o painel (app vivo) e mostrou "O Jarvis continua rodando"; abrir o app de novo trouxe o painel de volta; "Sair" encerrou tudo.
+- **Nome do app:** rodando sem instalar, o Windows mostra "Electron" no cabeçalho, porque o nome vem do atalho do menu Iniciar com o mesmo id (`br.vitor.jarvisscript`), que só o instalador cria (`WinShell::SetLnkAUMI` do electron-builder). Com o id registrado com o nome "Jarvis Script" (teste temporário no registro, desfeito depois), a notificação mostrou "Jarvis Script". Falta o Vitor confirmar no app instalado (roteiro abaixo).
+
+### Roteiro para o Vitor
+1. `npm run exe`, instale `executavel/Jarvis Script Setup *.exe` e abra pelo atalho.
+2. Crie uma tarefa para daqui a 2 minutos e feche o painel no X. Deve aparecer "O Jarvis continua rodando".
+3. Na hora, a notificação "Lembrete: …" aparece com o nome **Jarvis Script** no topo. Clique em "Adiar 10 min": 10 minutos depois ela volta (uma vez só).
+4. Clique no corpo de uma notificação: o painel abre.
+5. Crie uma tarefa para daqui a 2 minutos, clique em "Sair" no painel e espere 5 minutos. Ao abrir o app, chega um único aviso "Enquanto o computador estava desligado…" com ela.
+6. Se nada aparecer: Configurações → Sistema → Notificações (o Jarvis Script precisa estar ligado) e o Assistente de foco desligado.

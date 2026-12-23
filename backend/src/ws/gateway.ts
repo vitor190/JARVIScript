@@ -9,6 +9,7 @@ import { WebSocketServer } from 'ws';
 import type { WebSocket } from 'ws';
 import type { EventoServidor } from '../../../shared/tipos.js';
 import { EventosJarvis } from '../eventos.js';
+import type { AvisoLembrete } from '../eventos.js';
 import { TOKEN_JARVIS, tokenConfere } from '../seguranca/token.js';
 
 /** Chave de injeção das origens da tela autorizadas (as mesmas do CORS). */
@@ -22,6 +23,8 @@ export class GatewayWs implements OnApplicationBootstrap, OnModuleDestroy {
   private servidor: Server | null = null;
   private readonly avisarTarefas = () => this.enviar({ tipo: 'tarefas' });
   private readonly avisarConfig = () => this.enviar({ tipo: 'config' });
+  private readonly avisarLembrete = (aviso: AvisoLembrete) =>
+    this.enviar({ tipo: 'aviso', texto: textoDoAviso(aviso) });
   private readonly aoPedirUpgrade = (pedido: IncomingMessage, socket: Duplex, cabeca: Buffer) =>
     this.upgrade(pedido, socket, cabeca);
 
@@ -37,12 +40,14 @@ export class GatewayWs implements OnApplicationBootstrap, OnModuleDestroy {
     this.servidor.on('upgrade', this.aoPedirUpgrade);
     this.eventos.on('tarefas', this.avisarTarefas);
     this.eventos.on('config', this.avisarConfig);
+    this.eventos.on('lembrete', this.avisarLembrete);
   }
 
   onModuleDestroy(): void {
     this.servidor?.off('upgrade', this.aoPedirUpgrade);
     this.eventos.off('tarefas', this.avisarTarefas);
     this.eventos.off('config', this.avisarConfig);
+    this.eventos.off('lembrete', this.avisarLembrete);
     for (const cliente of this.wss.clients) cliente.terminate();
     this.wss.close();
   }
@@ -72,6 +77,12 @@ export class GatewayWs implements OnApplicationBootstrap, OnModuleDestroy {
       // Mensagens da janela (áudio, ativar etc.) chegam nas tarefas de voz; por ora são ignoradas.
     });
   }
+}
+
+/** O aviso numa linha só, para a tela: "Lembrete: Dentista · Hoje às 15:00". */
+export function textoDoAviso(aviso: AvisoLembrete): string {
+  const corpo = aviso.corpo.split('\n').join('; ');
+  return corpo ? `${aviso.titulo} · ${corpo}` : aviso.titulo;
 }
 
 function recusar(socket: Duplex, status: number, texto: string): void {

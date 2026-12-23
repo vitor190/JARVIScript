@@ -1,8 +1,12 @@
 // Ponto de entrada do backend, rodando num utilityProcess do Electron.
 // Recebe o token pelo canal com o processo principal e responde com a porta.
+// Depois, manda os lembretes ao processo principal (notificação) e recebe dele a soneca.
 import path from 'node:path';
+import type { INestApplication } from '@nestjs/common';
 import { criarApp, escutar } from './app.js';
 import { ARQUIVO_BANCO } from './banco/banco.js';
+import { EventosJarvis } from './eventos.js';
+import { LembretesService } from './lembretes/lembretes.service.js';
 
 interface MensagemIniciar {
   tipo: 'iniciar';
@@ -10,6 +14,12 @@ interface MensagemIniciar {
   origens: string[];
   /** app.getPath('userData'): onde fica o banco. */
   pastaDados: string;
+}
+
+/** O usuário clicou em "Adiar 10 min" na notificação. */
+interface MensagemAdiar {
+  tipo: 'adiar';
+  ids: number[];
 }
 
 interface PortaPai {
@@ -25,17 +35,32 @@ if (!portaPai) {
 }
 
 let iniciado = false;
+let appIniciado: INestApplication | null = null;
 
 portaPai.on('message', async ({ data }) => {
-  const msg = data as MensagemIniciar;
+  const msg = data as MensagemIniciar | MensagemAdiar;
+  if (msg?.tipo === 'adiar') return adiar(msg);
   if (msg?.tipo !== 'iniciar' || iniciado) return;
   iniciado = true;
   try {
+    const eventos = new EventosJarvis();
+    // Assinado antes de criar o app: os perdidos são avisados já na abertura.
+    eventos.on('lembrete', (aviso) =>
+      portaPai.postMessage({
+        tipo: 'lembrete',
+        ids: aviso.tarefas.map((t) => t.id),
+        titulo: aviso.titulo,
+        corpo: aviso.corpo,
+        perdidos: aviso.perdidos,
+      }),
+    );
     const app = await criarApp({
       token: msg.token,
       origens: msg.origens,
       arquivoBanco: path.join(msg.pastaDados, ARQUIVO_BANCO),
+      eventos,
     });
+    appIniciado = app;
     const porta = await escutar(app);
     portaPai.postMessage({ tipo: 'pronto', porta });
   } catch (erro) {
@@ -43,3 +68,13 @@ portaPai.on('message', async ({ data }) => {
     process.exit(1);
   }
 });
+
+function adiar(msg: MensagemAdiar): void {
+  if (!appIniciado || !Array.isArray(msg.ids)) return;
+  const ids = msg.ids.filter((id) => Number.isInteger(id));
+  try {
+    appIniciado.get(LembretesService).adiar(ids);
+  } catch (erro) {
+    console.error('[backend] Não consegui adiar o lembrete:', erro);
+  }
+}

@@ -8,6 +8,7 @@ import { FiltroErros } from './filtro-erros.js';
 import { NucleoModule } from './nucleo.module.js';
 import type { Relogio } from './relogio.js';
 import { SaudeModule } from './saude/saude.module.js';
+import { LembretesModule } from './lembretes/lembretes.module.js';
 import { GuardaToken } from './seguranca/guarda-token.js';
 import { TOKEN_JARVIS } from './seguranca/token.js';
 import { TarefasModule } from './tarefas/tarefas.module.js';
@@ -27,7 +28,7 @@ export class AppModule {
   static com({ token, origens, banco, relogio, eventos }: DependenciasApp): DynamicModule {
     return {
       module: AppModule,
-      imports: [NucleoModule.com(banco, relogio, eventos), SaudeModule, TarefasModule, ConfigModule],
+      imports: [NucleoModule.com(banco, relogio, eventos), SaudeModule, TarefasModule, ConfigModule, LembretesModule],
       providers: [
         { provide: TOKEN_JARVIS, useValue: token },
         { provide: ORIGENS_JARVIS, useValue: origens },

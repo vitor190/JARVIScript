@@ -7,4 +7,6 @@ contextBridge.exposeInMainWorld('jarvis', {
   /** Endereço do backend local e token desta abertura. */
   obterConexao: (): Promise<{ endereco: string; token: string }> =>
     ipcRenderer.invoke('jarvis:conexao'),
+  /** Encerra o app (o painel fechado só se esconde). */
+  sair: (): Promise<void> => ipcRenderer.invoke('jarvis:sair'),
 });

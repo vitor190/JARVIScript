@@ -52,6 +52,14 @@ export function Painel() {
         <button type="button" className="botao" disabled title="A voz chega numa próxima versão.">
           falar
         </button>
+        <button
+          type="button"
+          className="botao"
+          title="Encerra o Jarvis. Fechar a janela só a esconde: os lembretes continuam chegando."
+          onClick={() => void window.jarvis.sair()}
+        >
+          Sair
+        </button>
       </header>
 
       <nav className="abas" role="tablist" aria-label="Seções do painel" onKeyDown={teclaNasAbas}>

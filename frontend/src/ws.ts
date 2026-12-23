@@ -3,7 +3,7 @@ import type { EventoServidor } from '../../shared/tipos';
 import { obterConexao } from './api';
 
 type TipoEvento = EventoServidor['tipo'];
-type OuvinteEvento = () => void;
+type OuvinteEvento = (evento: EventoServidor) => void;
 type OuvinteConexao = (conectado: boolean) => void;
 
 const ESPERA_RECONEXAO_MS = 2000;
@@ -37,7 +37,7 @@ async function conectar(): Promise<void> {
     } catch {
       return;
     }
-    for (const ouvinte of ouvintes.get(evento.tipo) ?? []) ouvinte();
+    for (const ouvinte of ouvintes.get(evento.tipo) ?? []) ouvinte(evento);
   };
   socket.onclose = () => {
     mudarConexao(false);
@@ -51,13 +51,17 @@ function iniciar(): void {
   void conectar();
 }
 
-/** Escuta um evento do backend (ex.: `tarefas` = recarregar). Devolve a função que para de escutar. */
-export function ouvirEvento(tipo: TipoEvento, ouvinte: OuvinteEvento): () => void {
+/** Escuta um evento do backend (ex.: `tarefas` = recarregar, `aviso` = mostrar texto). Devolve a função que para de escutar. */
+export function ouvirEvento<T extends TipoEvento>(
+  tipo: T,
+  ouvinte: (evento: Extract<EventoServidor, { tipo: T }>) => void,
+): () => void {
   iniciar();
   let lista = ouvintes.get(tipo);
   if (!lista) ouvintes.set(tipo, (lista = new Set()));
-  lista.add(ouvinte);
-  return () => lista.delete(ouvinte);
+  const generico = ouvinte as OuvinteEvento;
+  lista.add(generico);
+  return () => lista.delete(generico);
 }
 
 /** Avisa quando a conexão abre (true) ou cai (false). Chama logo com o valor atual. */

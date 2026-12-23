@@ -45,7 +45,9 @@ export function Agenda() {
   }, []);
 
   // Carrega ao abrir, a cada evento `tarefas` e ao reconectar (pode ter perdido eventos).
-  useEffect(() => ouvirEvento('tarefas', carregar), [carregar]);
+  useEffect(() => ouvirEvento('tarefas', () => carregar()), [carregar]);
+  // Lembrete que acabou de tocar também aparece aqui, se o painel estiver aberto.
+  useEffect(() => ouvirEvento('aviso', (e) => setAviso({ id: Date.now(), texto: e.texto, desfazer: false })), []);
   useEffect(
     () =>
       ouvirConexao((ok) => {

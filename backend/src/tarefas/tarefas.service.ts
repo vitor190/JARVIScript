@@ -219,12 +219,12 @@ export class TarefasService {
     return this.obter(linha.id);
   }
 
-  /** Soneca: muda só `lembrarEm`, para daqui a `minutos`. */
+  /** Soneca: o lembrete toca de novo daqui a `minutos` (`lembrarEm` = agora + minutos, `lembradoEm` = null). */
   adiar(id: number, minutos: unknown): Tarefa {
     const m = validarAdiamento(minutos);
     this.linha(id);
     const lembrarEm = somarMinutos(this.agora(), m);
-    this.banco.db.prepare('UPDATE tarefas SET lembrarEm = ? WHERE id = ?').run(lembrarEm, id);
+    this.banco.db.prepare('UPDATE tarefas SET lembrarEm = ?, lembradoEm = NULL WHERE id = ?').run(lembrarEm, id);
     this.mudou();
     return this.obter(id);
   }
