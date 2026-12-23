@@ -38,10 +38,10 @@
 9. Rodar `npm run tipos`, `npm run teste`, `npm run dev`, `npm run exe`.
 
 ## Pronto quando
-- [ ] `npm run dev` abre a janela com "Jarvis no ar" vindo da API
-- [ ] chamada sem token recebe 401 (teste automático)
-- [ ] abrir uma segunda instância só foca a primeira
-- [ ] `npm run exe` gera o instalador NSIS em português, por usuário, em `executavel/`
-- [ ] fechar o app encerra todos os processos (conferir no Gerenciador de Tarefas / `tasklist`)
-- [ ] `npm run tipos` e `npm run teste` passam
-- [ ] confirmado que Electron 45 + `node:sqlite` disponível funcionam no Windows (anotar em decisoes.md se precisar de outra versão)
+- [x] `npm run dev` abre a janela com "Jarvis no ar" vindo da API
+- [x] chamada sem token recebe 401 (teste automático)
+- [x] abrir uma segunda instância só foca a primeira
+- [x] `npm run exe` gera o instalador NSIS em português, por usuário, em `executavel/` (gerado e app empacotado testado; a instalação pelo assistente fica para o Vitor)
+- [x] fechar o app encerra todos os processos (conferir no Gerenciador de Tarefas / `tasklist`)
+- [x] `npm run tipos` e `npm run teste` passam
+- [x] confirmado que Electron 45 + `node:sqlite` disponível funcionam no Windows (anotar em decisoes.md se precisar de outra versão)

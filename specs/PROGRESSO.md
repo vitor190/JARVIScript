@@ -5,7 +5,7 @@ Situação: a fazer, em andamento ou pronta. Data no formato AAAA-MM-DD.
 | Tarefa | Situação | Data | Observação |
 |---|---|---|---|
 | 00 Preparar o terreno | pronta | 2026-12-23 | Specs, CLAUDE.md e skill /tarefa criados |
-| 01 Esqueleto que já vira .exe | a fazer | | |
+| 01 Esqueleto que já vira .exe | pronta | 2026-12-23 | Electron 45 + Nest 12 + React 19; token, instância única, instalador NSIS. Falta o Vitor instalar o .exe |
 | 02 Tarefas e banco | a fazer | | |
 | 03 Painel com calendário | a fazer | | |
 | 04 Lembretes | a fazer | | |

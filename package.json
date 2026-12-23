@@ -1,0 +1,77 @@
+{
+  "name": "jarvis-script",
+  "productName": "Jarvis Script",
+  "version": "0.1.0",
+  "description": "Assistente de tarefas por voz, em português, que roda em segundo plano no Windows",
+  "author": "Vitor",
+  "private": true,
+  "type": "module",
+  "main": "dist/electron/main.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "modelos": "node scripts/baixar-modelos.mjs",
+    "teste": "node scripts/limpar.mjs dist/backend && tsc -p backend && node --test \"dist/backend/test/**/*.test.js\"",
+    "tipos": "tsc -p backend --noEmit && tsc -p electron --noEmit && tsc -p frontend --noEmit",
+    "construir": "node scripts/limpar.mjs dist && vite build && tsc -p backend && tsc -p electron",
+    "exe": "npm run construir && electron-builder --win nsis"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.7.6",
+    "@nestjs/core": "^12.7.6",
+    "@nestjs/platform-express": "^12.7.6",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "sherpa-onnx-node": "1.13.8",
+    "ws": "^8.23.4"
+  },
+  "build": {
+    "appId": "br.vitor.jarvisscript",
+    "productName": "Jarvis Script",
+    "directories": {
+      "output": "executavel"
+    },
+    "files": [
+      "dist/backend/src/**",
+      "dist/electron/**",
+      "dist/frontend/**",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/sherpa-onnx-*/**"
+    ],
+    "npmRebuild": false,
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerLanguages": [
+        "pt_BR"
+      ],
+      "language": "1046",
+      "multiLanguageInstaller": false,
+      "createDesktopShortcut": true,
+      "shortcutName": "Jarvis Script"
+    }
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}
